@@ -8,9 +8,9 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.core.app.NotificationCompat
 import go.Seq
+import libv2ray.CoreCallbackHandler
+import libv2ray.CoreController
 import libv2ray.Libv2ray
-import libv2ray.V2RayPoint
-import libv2ray.V2RayVPNServiceSupportsSet
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
@@ -25,7 +25,7 @@ class NexRayVpnService : VpnService() {
     }
 
     private var vpnInterface: ParcelFileDescriptor? = null
-    private var v2rayPoint: V2RayPoint? = null
+    private var coreController: CoreController? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
@@ -69,22 +69,21 @@ class NexRayVpnService : VpnService() {
                 .setMtu(1500)
 
             runCatching { builder.addDisallowedApplication(packageName) }
-            vpnInterface = builder.establish() ?: return
+            val pfd = builder.establish() ?: return
+            vpnInterface = pfd
 
             Seq.setContext(applicationContext)
-            Libv2ray.initV2Env(filesDir.absolutePath, "")
+            Libv2ray.initCoreEnv(filesDir.absolutePath, "")
 
-            v2rayPoint = Libv2ray.newV2RayPoint(object : V2RayVPNServiceSupportsSet {
+            coreController = Libv2ray.newCoreController(object : CoreCallbackHandler {
                 override fun onEmitStatus(p0: Long, p1: String?): Long = 0
-                override fun prepare(): Long = 0
                 override fun protect(fd: Long): Boolean = this@NexRayVpnService.protect(fd.toInt())
                 override fun setup(p0: String?): Long = 0
                 override fun shutdown(): Long = 0
-            }, false)
+                override fun startup(): Long = 0
+            })
 
-            v2rayPoint?.configureFileContent = configJson
-            v2rayPoint?.domainName = "127.0.0.1:443"
-            v2rayPoint?.runLoop(false)
+            coreController?.startLoop(configJson, pfd.fd)
             isRunning = true
         } catch (_: Exception) {
             stopVpn()
@@ -92,7 +91,7 @@ class NexRayVpnService : VpnService() {
     }
 
     private fun stopVpn() {
-        runCatching { v2rayPoint?.stopLoop() }
+        runCatching { coreController?.stopLoop() }
         runCatching { vpnInterface?.close() }
         vpnInterface = null
         isRunning = false

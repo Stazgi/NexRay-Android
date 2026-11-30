@@ -22,7 +22,6 @@ class NexRayVpnService : VpnService() {
         const val ACTION_START = "com.nexray.connect.START"
         const val ACTION_STOP = "com.nexray.connect.STOP"
         var isRunning = false
-        var lastError: String? = null
     }
 
     private var vpnInterface: ParcelFileDescriptor? = null
@@ -59,9 +58,7 @@ class NexRayVpnService : VpnService() {
 
     private fun startVpn(vlessUrl: String, bypassRu: Boolean, adGuard: Boolean) {
         try {
-            lastError = null
             val configJson = buildXrayConfig(vlessUrl, bypassRu) ?: run {
-                lastError = "Ошибка разбора ссылки"
                 stopVpn()
                 return
             }
@@ -76,7 +73,6 @@ class NexRayVpnService : VpnService() {
 
             runCatching { builder.addDisallowedApplication(packageName) }
             val pfd = builder.establish() ?: run {
-                lastError = "Система не выдала VPN-интерфейс"
                 stopVpn()
                 return
             }
@@ -93,8 +89,7 @@ class NexRayVpnService : VpnService() {
 
             isRunning = true
             coreController?.startLoop(configJson, pfd.fd)
-        } catch (e: Exception) {
-            lastError = e.message
+        } catch (_: Exception) {
             stopVpn()
         }
     }
@@ -151,7 +146,7 @@ class NexRayVpnService : VpnService() {
 
             val rules = JSONArray().put(
                 JSONObject().put("type", "field")
-                    .put("ip", JSONArray().put("geoip:private"))
+                    .put("ip", JSONArray().put("10.0.0.0/8").put("172.16.0.0/12").put("192.168.0.0/16"))
                     .put("outboundTag", "direct")
             )
             if (bypassRu) {

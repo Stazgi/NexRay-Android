@@ -77,8 +77,6 @@ class NexRayVpnService : VpnService() {
 
             coreController = Libv2ray.newCoreController(object : CoreCallbackHandler {
                 override fun onEmitStatus(p0: Long, p1: String?): Long = 0
-                override fun protect(fd: Long): Boolean = this@NexRayVpnService.protect(fd.toInt())
-                override fun setup(p0: String?): Long = 0
                 override fun shutdown(): Long = 0
                 override fun startup(): Long = 0
             })

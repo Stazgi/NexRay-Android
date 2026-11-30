@@ -57,7 +57,16 @@ fun SettingsTabScreen(
     var autoBoot by remember { mutableStateOf(NexRayStore.getBool(ctx, "auto_boot", false)) }
     var wakeLock by remember { mutableStateOf(NexRayStore.getBool(ctx, "wake_lock", false)) }
     var useFragment by remember { mutableStateOf(NexRayStore.getBool(ctx, "use_fragment", false)) }
+    var fragPackets by remember { mutableStateOf(NexRayStore.getStr(ctx, "frag_packets", "tlshello")) }
+    var fragLen by remember { mutableStateOf(NexRayStore.getStr(ctx, "frag_len", "100-200")) }
+    var fragInt by remember { mutableStateOf(NexRayStore.getStr(ctx, "frag_int", "10-20")) }
+    var useNoises by remember { mutableStateOf(NexRayStore.getBool(ctx, "use_noises", false)) }
+
     var useMux by remember { mutableStateOf(NexRayStore.getBool(ctx, "use_mux", false)) }
+    var muxConc by remember { mutableStateOf(NexRayStore.getInt(ctx, "mux_conc", 8).toString()) }
+    var muxXudpConc by remember { mutableStateOf(NexRayStore.getInt(ctx, "mux_xudp_conc", 16).toString()) }
+    var muxUdp443 by remember { mutableStateOf(NexRayStore.getStr(ctx, "mux_udp443", "reject")) }
+
     var ipMode by remember { mutableStateOf(NexRayStore.getStr(ctx, "ip_mode", "ipv4")) }
     var customDns by remember { mutableStateOf(NexRayStore.getStr(ctx, "custom_dns", "1.1.1.1")) }
     var mtuVal by remember { mutableIntStateOf(NexRayStore.getInt(ctx, "mtu_val", 1500)) }
@@ -157,13 +166,93 @@ fun SettingsTabScreen(
                     wakeLock = it; NexRayStore.setBool(ctx, "wake_lock", it)
                 }
                 HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
-                BadgeSwitchRow(Icons.Default.Tune, accent, "Фрагментация пакетов", "Обход DPI через фрагментацию TLS Hello", useFragment) {
+
+                BadgeSwitchRow(Icons.Default.Tune, accent, "Фрагментация пакетов", "Обход DPI через фрагментацию пакетов", useFragment) {
                     useFragment = it; NexRayStore.setBool(ctx, "use_fragment", it)
                 }
+                if (useFragment) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF0E121A)).padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("Packets", color = Color.Gray, fontSize = 12.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            listOf("tlshello", "1-3", "1-2").forEach { pkt ->
+                                FilterChip(
+                                    selected = fragPackets == pkt,
+                                    onClick = { fragPackets = pkt; NexRayStore.setStr(ctx, "frag_packets", pkt) },
+                                    label = { Text(pkt, fontSize = 12.sp) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedTextField(
+                                value = fragLen,
+                                onValueChange = { fragLen = it; NexRayStore.setStr(ctx, "frag_len", it) },
+                                label = { Text("Length", fontSize = 11.sp) },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = fragInt,
+                                onValueChange = { fragInt = it; NexRayStore.setStr(ctx, "frag_int", it) },
+                                label = { Text("Interval", fontSize = 11.sp) },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        BadgeSwitchRow(Icons.Default.GraphicEq, accent, "Noises", "Отправка ложных пакетов перед данными", useNoises) {
+                            useNoises = it; NexRayStore.setBool(ctx, "use_noises", it)
+                        }
+                    }
+                }
+
                 HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
                 BadgeSwitchRow(Icons.Default.Hub, accent, "Мультиплексирование (Mux)", "Объединение соединений в один канал", useMux) {
                     useMux = it; NexRayStore.setBool(ctx, "use_mux", it)
                 }
+                if (useMux) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF0E121A)).padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedTextField(
+                                value = muxConc,
+                                onValueChange = { v ->
+                                    muxConc = v.filter { it.isDigit() }.take(3)
+                                    muxConc.toIntOrNull()?.let { if (it > 0) NexRayStore.setInt(ctx, "mux_conc", it) }
+                                },
+                                label = { Text("Concurrency", fontSize = 11.sp) },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = muxXudpConc,
+                                onValueChange = { v ->
+                                    muxXudpConc = v.filter { it.isDigit() }.take(3)
+                                    muxXudpConc.toIntOrNull()?.let { if (it > 0) NexRayStore.setInt(ctx, "mux_xudp_conc", it) }
+                                },
+                                label = { Text("XUDP Concurrency", fontSize = 11.sp) },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Text("XUDP Proxy UDP443", color = Color.Gray, fontSize = 12.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            listOf("reject", "allow", "skip").forEach { mode ->
+                                FilterChip(
+                                    selected = muxUdp443 == mode,
+                                    onClick = { muxUdp443 = mode; NexRayStore.setStr(ctx, "mux_udp443", mode) },
+                                    label = { Text(mode, fontSize = 12.sp) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
                 BadgeSwitchRow(Icons.Default.AltRoute, accent, "Маршрутизация по домену (routeOnly)", "Использовать SNI/Host только для выбора маршрута", routeOnly) {
                     routeOnly = it; NexRayStore.setBool(ctx, "route_only", it)

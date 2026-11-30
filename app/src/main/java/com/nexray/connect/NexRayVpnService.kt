@@ -252,59 +252,6 @@ class NexRayVpnService : VpnService() {
                 .put("streamSettings", stream)
 
             if (useMux) {
-                proxyOutbound.put("mux", JSONObject().put("enabled", true).put("concurrency", 8))
-            }
-
-            val outbounds = JSONArray()
-                .put(proxyOutbound)
-                .put(JSONObject().put("tag", "direct").put("protocol", "freedom"))
-
-                        if (useFragment) {
-                stream.put("sockopt", JSONObject().put("dialerProxy", "fragment"))
-            }
-
-            val user = JSONObject().put("id", uuid).put("encryption", "none")
-            if (flow.isNotEmpty() && !useMux) user.put("flow", flow)
-
-            val proxyOutbound = JSONObject()
-                .put("tag", "proxy")
-                .put("protocol", "vless")
-                .put("settings", JSONObject().put("vnext", JSONArray().put(
-                    JSONObject().put("address", host).put("port", port).put("users", JSONArray().put(user))
-                )))
-                .put("streamSettings", stream)
-
-            if (useMux) {
-                val conc = NexRayStore.getInt(ctx, "mux_conc", 8)
-                val xudpConc = NexRayStore.getInt(ctx, "mux_xudp_conc", 16)
-                val xudp443 = NexRayStore.getStr(ctx, "mux_udp443", "reject")
-                proxyOutbound.put("mux", JSONObject()
-                    .put("enabled", true)
-                    .put("concurrency", conc)
-                    .put("xudpConcurrency", xudpConc)
-                    .put("xudpProxyUDP443", xudp443))
-            }
-
-            val outbounds = JSONArray()
-                .put(proxyOutbound)
-                .put(JSONObject().put("tag", "direct").put("protocol", "freedom"))
-
-                        if (useFragment) {
-                stream.put("sockopt", JSONObject().put("dialerProxy", "fragment"))
-            }
-
-            val user = JSONObject().put("id", uuid).put("encryption", "none")
-            if (flow.isNotEmpty() && !useMux) user.put("flow", flow)
-
-            val proxyOutbound = JSONObject()
-                .put("tag", "proxy")
-                .put("protocol", "vless")
-                .put("settings", JSONObject().put("vnext", JSONArray().put(
-                    JSONObject().put("address", host).put("port", port).put("users", JSONArray().put(user))
-                )))
-                .put("streamSettings", stream)
-
-            if (useMux) {
                 val conc = NexRayStore.getInt(ctx, "mux_conc", 8)
                 val xudpConc = NexRayStore.getInt(ctx, "mux_xudp_conc", 16)
                 val xudp443 = NexRayStore.getStr(ctx, "mux_udp443", "reject")

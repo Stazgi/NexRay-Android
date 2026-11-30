@@ -108,6 +108,36 @@ object NexRayStore {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(key, v).apply()
     }
 
+    fun getInt(ctx: Context, key: String, def: Int): Int =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(key, def)
+
+    fun setInt(ctx: Context, key: String, v: Int) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(key, v).apply()
+    }
+
+    fun getSocksUser(ctx: Context): String {
+        val saved = getStr(ctx, "socks_user", "")
+        if (saved.isNotEmpty()) return saved
+        val gen = "nexray_" + UUID.randomUUID().toString().take(8)
+        setStr(ctx, "socks_user", gen)
+        return gen
+    }
+
+    fun getSocksPass(ctx: Context): String {
+        val saved = getStr(ctx, "socks_pass", "")
+        if (saved.isNotEmpty()) return saved
+        val gen = UUID.randomUUID().toString().replace("-", "").take(14)
+        setStr(ctx, "socks_pass", gen)
+        return gen
+    }
+
+    fun resetSocksAuth(ctx: Context) {
+        val u = "nexray_" + UUID.randomUUID().toString().take(8)
+        val p = UUID.randomUUID().toString().replace("-", "").take(14)
+        setStr(ctx, "socks_user", u)
+        setStr(ctx, "socks_pass", p)
+    }
+
     fun getHwid(ctx: Context): String {
         val raw = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ANDROID_ID) ?: "nexray-device"
         val digest = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray())

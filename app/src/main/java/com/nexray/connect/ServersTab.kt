@@ -1,11 +1,14 @@
 package com.nexray.connect
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -14,6 +17,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -34,16 +40,18 @@ fun ServersTabScreen(
     onShowAddDialog: () -> Unit,
     onPasteClipboard: () -> Unit
 ) {
+    val ctx = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     var search by remember { mutableStateOf("") }
+    var copiedSub by remember { mutableStateOf(false) }
+
     val filtered = remember(servers, search) {
         if (search.isBlank()) servers
         else servers.filter { it.name.contains(search, ignoreCase = true) }
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp)
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)
     ) {
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -79,8 +87,7 @@ fun ServersTabScreen(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp)
         )
-
-        Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(12.dp))
         LazyColumn(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -105,6 +112,20 @@ fun ServersTabScreen(
                                 )
                                 IconButton(onClick = onRefreshSub, modifier = Modifier.size(32.dp)) {
                                     Icon(Icons.Default.Refresh, contentDescription = "Обновить", tint = accent, modifier = Modifier.size(18.dp))
+                                }
+                                IconButton(
+                                    onClick = {
+                                        clipboard.setText(AnnotatedString(subInfo.url))
+                                        copiedSub = true
+                                    },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        if (copiedSub) Icons.Default.Check else Icons.Default.ContentCopy,
+                                        contentDescription = "Копировать ссылку",
+                                        tint = accent,
+                                        modifier = Modifier.size(17.dp)
+                                    )
                                 }
                                 IconButton(onClick = onDeleteSub, modifier = Modifier.size(32.dp)) {
                                     Icon(Icons.Default.DeleteOutline, contentDescription = "Удалить", tint = Color(0xFFE53935), modifier = Modifier.size(18.dp))
@@ -131,15 +152,31 @@ fun ServersTabScreen(
                                         fontSize = 11.sp
                                     )
                                 }
-                            } else {
-                                Text(subInfo.url, color = Color.Gray, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+
+                            if (subInfo.announce.isNotEmpty()) {
+                                Text(subInfo.announce, color = Color.LightGray, fontSize = 12.sp)
+                            }
+
+                            if (subInfo.supportUrl.isNotEmpty()) {
+                                FilledTonalButton(
+                                    onClick = {
+                                        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(subInfo.supportUrl))) }
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.height(32.dp)
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Поддержка", color = Color.White, fontSize = 12.sp)
+                                }
                             }
                         }
                     }
                 }
             }
-
-            if (filtered.isEmpty()) {
+                        if (filtered.isEmpty()) {
                 item {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),

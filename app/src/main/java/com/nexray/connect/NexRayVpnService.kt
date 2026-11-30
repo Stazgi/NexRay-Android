@@ -13,6 +13,11 @@ import libv2ray.CoreController
 import libv2ray.Libv2ray
 import org.json.JSONArray
 import org.json.JSONObject
+import tun2socks.PacketFlow
+import tun2socks.Tun2socks
+import tun2socks.VpnService as TunVpnService
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.net.URI
 import java.net.URLDecoder
 
@@ -87,8 +92,34 @@ class NexRayVpnService : VpnService() {
                 override fun startup(): Long = 0
             })
 
+            Thread {
+                runCatching { coreController?.startLoop(configJson, 0) }
+            }.start()
+
+            val outStream = FileOutputStream(pfd.fileDescriptor)
+            val inStream = FileInputStream(pfd.fileDescriptor)
+
+            Tun2socks.startV2Ray(
+                object : PacketFlow {
+                    override fun writePacket(pkt: ByteArray?) {
+                        if (pkt != null) runCatching { outStream.write(pkt) }
+                    }
+                },
+                object : TunVpnService {
+                    override fun protect(fd: Long): Boolean = this@NexRayVpnService.protect(fd.toInt())
+                },
+                Tun2socks.newVmess("socks5://127.0.0.1:10808"),
+                "1.1.1.1"
+            )
+
             isRunning = true
-            coreController?.startLoop(configJson, pfd.fd)
+            val buf = ByteArray(32767)
+            while (isRunning) {
+                val len = inStream.read(buf)
+                if (len > 0) {
+                    Tun2socks.inputPacket(buf.copyOf(len))
+                }
+            }
         } catch (_: Exception) {
             stopVpn()
         }

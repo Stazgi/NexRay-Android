@@ -118,7 +118,7 @@ class NexRayVpnService : VpnService() {
             val query = mutableMapOf<String, String>()
             uri.rawQuery?.split("&")?.forEach { pair ->
                 val parts = pair.split("=", limit = 2)
-                if (parts.size == 2) query[parts] = URLDecoder.decode(parts, "UTF-8")
+                if (parts.size == 2) query[parts.first()] = URLDecoder.decode(parts.last(), "UTF-8")
             }
 
             val network = query["type"] ?: "tcp"

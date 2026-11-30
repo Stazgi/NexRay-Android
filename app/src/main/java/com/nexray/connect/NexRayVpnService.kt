@@ -3,6 +3,7 @@ package com.nexray.connect
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -55,7 +56,12 @@ class NexRayVpnService : VpnService() {
             .setContentText("Туннель активен")
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .build()
-        startForeground(1, notif)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(1, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(1, notif)
+        }
     }
 
     private fun startVpn(vlessUrl: String, bypassRu: Boolean, adGuard: Boolean) {
@@ -93,9 +99,13 @@ class NexRayVpnService : VpnService() {
                 runCatching { coreController?.startLoop(configJson, 0) }
             }.start()
 
+            Thread.sleep(300)
+
             val tproxyConf = File(filesDir, "tproxy.conf")
             tproxyConf.writeText(
                 """
+                misc:
+                  task-stack-size: 81920
                 tunnel:
                   mtu: 1500
                 socks5:
@@ -105,8 +115,8 @@ class NexRayVpnService : VpnService() {
                 """.trimIndent()
             )
 
-            TProxyService.TProxyStartService(tproxyConf.absolutePath, pfd.fd)
             isRunning = true
+            TProxyService.TProxyStartService(tproxyConf.absolutePath, pfd.fd)
         } catch (_: Exception) {
             stopVpn()
         }
@@ -118,7 +128,7 @@ class NexRayVpnService : VpnService() {
         runCatching { coreController?.stopLoop() }
         runCatching { vpnInterface?.close() }
         vpnInterface = null
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
         stopSelf()
     }
 

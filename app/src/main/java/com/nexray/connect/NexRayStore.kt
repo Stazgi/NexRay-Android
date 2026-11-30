@@ -28,7 +28,9 @@ data class SubInfo(
     val title: String = "",
     val usedBytes: Long = 0L,
     val totalBytes: Long = 0L,
-    val expireSec: Long = 0L
+    val expireSec: Long = 0L,
+    val supportUrl: String = "",
+    val announce: String = ""
 )
 
 object NexRayStore {
@@ -73,6 +75,8 @@ object NexRayStore {
             .putLong("sub_used", info.usedBytes)
             .putLong("sub_total", info.totalBytes)
             .putLong("sub_expire", info.expireSec)
+            .putString("sub_support", info.supportUrl)
+            .putString("sub_announce", info.announce)
             .apply()
     }
 
@@ -83,7 +87,9 @@ object NexRayStore {
             title = p.getString("sub_title", "") ?: "",
             usedBytes = p.getLong("sub_used", 0L),
             totalBytes = p.getLong("sub_total", 0L),
-            expireSec = p.getLong("sub_expire", 0L)
+            expireSec = p.getLong("sub_expire", 0L),
+            supportUrl = p.getString("sub_support", "") ?: "",
+            announce = p.getString("sub_announce", "") ?: ""
         )
     }
 
@@ -144,6 +150,13 @@ object NexRayStore {
         return digest.take(8).joinToString("") { "%02X".format(it) }
     }
 
+    private fun parseHeaderText(raw: String?): String {
+        if (raw.isNullOrBlank()) return ""
+        return if (raw.startsWith("base64:")) {
+            decodeB64(raw.removePrefix("base64:")) ?: raw
+        } else raw.trim()
+    }
+
     fun fetchSubscription(urlStr: String): Pair<SubInfo, List<ServerItem>> {
         val url = URL(urlStr)
         val conn = (url.openConnection() as HttpURLConnection).apply {
@@ -152,13 +165,10 @@ object NexRayStore {
             connectTimeout = 8000
             readTimeout = 8000
         }
-        var title = url.host ?: "Подписка"
-        val rawTitle = conn.getHeaderField("profile-title")
-        if (!rawTitle.isNullOrEmpty()) {
-            title = if (rawTitle.startsWith("base64:")) {
-                decodeB64(rawTitle.removePrefix("base64:")) ?: rawTitle
-            } else rawTitle
-        }
+        val title = parseHeaderText(conn.getHeaderField("profile-title")).ifEmpty { url.host ?: "Подписка" }
+        val supportUrl = parseHeaderText(conn.getHeaderField("support-url"))
+            .ifEmpty { parseHeaderText(conn.getHeaderField("profile-web-page-url")) }
+        val announce = parseHeaderText(conn.getHeaderField("announce"))
 
         var used = 0L
         var total = 0L
@@ -179,7 +189,15 @@ object NexRayStore {
 
         val body = conn.inputStream.bufferedReader().use { it.readText() }
         val decoded = decodeB64(body) ?: body
-        val info = SubInfo(url = urlStr, title = title, usedBytes = used, totalBytes = total, expireSec = expire)
+        val info = SubInfo(
+            url = urlStr,
+            title = title,
+            usedBytes = used,
+            totalBytes = total,
+            expireSec = expire,
+            supportUrl = supportUrl,
+            announce = announce
+        )
         return Pair(info, parseLines(decoded, isSub = true))
     }
 

@@ -1,6 +1,7 @@
 package com.nexray.connect
 
 import android.content.Context
+import android.provider.Settings
 import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
@@ -10,6 +11,8 @@ import java.net.Socket
 import java.net.URI
 import java.net.URL
 import java.net.URLDecoder
+import java.security.MessageDigest
+import java.util.Locale
 import java.util.UUID
 
 data class ServerItem(
@@ -18,6 +21,14 @@ data class ServerItem(
     val rawUrl: String,
     val pingMs: Int? = null,
     val isFromSub: Boolean = false
+)
+
+data class SubInfo(
+    val url: String = "",
+    val title: String = "",
+    val usedBytes: Long = 0L,
+    val totalBytes: Long = 0L,
+    val expireSec: Long = 0L
 )
 
 object NexRayStore {
@@ -55,16 +66,26 @@ object NexRayStore {
         return res
     }
 
-    fun saveSub(ctx: Context, url: String, title: String) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString("sub_url", url).putString("sub_title", title).apply()
+    fun saveSubInfo(ctx: Context, info: SubInfo) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("sub_url", info.url)
+            .putString("sub_title", info.title)
+            .putLong("sub_used", info.usedBytes)
+            .putLong("sub_total", info.totalBytes)
+            .putLong("sub_expire", info.expireSec)
+            .apply()
     }
 
-    fun getSubUrl(ctx: Context): String =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("sub_url", "") ?: ""
-
-    fun getSubTitle(ctx: Context): String =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("sub_title", "") ?: ""
+    fun loadSubInfo(ctx: Context): SubInfo {
+        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return SubInfo(
+            url = p.getString("sub_url", "") ?: "",
+            title = p.getString("sub_title", "") ?: "",
+            usedBytes = p.getLong("sub_used", 0L),
+            totalBytes = p.getLong("sub_total", 0L),
+            expireSec = p.getLong("sub_expire", 0L)
+        )
+    }
 
     fun getSelectedId(ctx: Context): String =
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("selected_id", "") ?: ""
@@ -80,14 +101,20 @@ object NexRayStore {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(key, v).apply()
     }
 
-    fun getDnsMode(ctx: Context): String =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("dns_mode", "cloudflare") ?: "cloudflare"
+    fun getStr(ctx: Context, key: String, def: String): String =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key, def) ?: def
 
-    fun setDnsMode(ctx: Context, mode: String) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("dns_mode", mode).apply()
+    fun setStr(ctx: Context, key: String, v: String) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(key, v).apply()
     }
 
-    fun fetchSubscription(urlStr: String): Pair<String, List<ServerItem>> {
+    fun getHwid(ctx: Context): String {
+        val raw = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ANDROID_ID) ?: "nexray-device"
+        val digest = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray())
+        return digest.take(8).joinToString("") { "%02X".format(it) }
+    }
+
+    fun fetchSubscription(urlStr: String): Pair<SubInfo, List<ServerItem>> {
         val url = URL(urlStr)
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
@@ -102,9 +129,28 @@ object NexRayStore {
                 decodeB64(rawTitle.removePrefix("base64:")) ?: rawTitle
             } else rawTitle
         }
+
+        var used = 0L
+        var total = 0L
+        var expire = 0L
+        val userInfo = conn.getHeaderField("subscription-userinfo") ?: ""
+        userInfo.split(";").forEach { part ->
+            val kv = part.trim().split("=", limit = 2)
+            if (kv.size == 2) {
+                val k = kv.first().trim()
+                val v = kv.last().trim().toLongOrNull() ?: 0L
+                when (k) {
+                    "upload", "download" -> used += v
+                    "total" -> total = v
+                    "expire" -> expire = v
+                }
+            }
+        }
+
         val body = conn.inputStream.bufferedReader().use { it.readText() }
         val decoded = decodeB64(body) ?: body
-        return Pair(title, parseLines(decoded, isSub = true))
+        val info = SubInfo(url = urlStr, title = title, usedBytes = used, totalBytes = total, expireSec = expire)
+        return Pair(info, parseLines(decoded, isSub = true))
     }
 
     fun parseLines(text: String, isSub: Boolean): List<ServerItem> {
@@ -133,19 +179,31 @@ object NexRayStore {
             -1
         }
     }
-        fun checkExternalIp(): String {
+
+    fun checkExternalIp(): String {
         return try {
-            val conn = (URL("http://ip-api.com").openConnection() as HttpURLConnection).apply {
-                connectTimeout = 5000
-                readTimeout = 5000
+            val conn = (URL("https://ipwho.is").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 6000
+                readTimeout = 6000
             }
             val text = conn.inputStream.bufferedReader().use { it.readText().trim() }
             val obj = JSONObject(text)
-            val ip = obj.optString("query", "")
+            val ip = obj.optString("ip", "")
             val country = obj.optString("country", "")
-            if (ip.isNotEmpty()) "$ip ($country)" else "Не удалось определить"
+            if (ip.isNotEmpty()) "$ip • $country" else "Не удалось определить"
         } catch (_: Exception) {
             "Не удалось определить"
+        }
+    }
+
+    fun formatBytes(bytes: Long): String {
+        val kb = bytes / 1024.0
+        val mb = kb / 1024.0
+        val gb = mb / 1024.0
+        return when {
+            gb >= 1.0 -> String.format(Locale.US, "%.2f ГБ", gb)
+            mb >= 1.0 -> String.format(Locale.US, "%.1f МБ", mb)
+            else -> String.format(Locale.US, "%.0f КБ", kb)
         }
     }
 

@@ -66,18 +66,25 @@ object NexRayStore {
     fun getSubTitle(ctx: Context): String =
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("sub_title", "") ?: ""
 
-    fun getBypassRu(ctx: Context): Boolean =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("bypass_ru", true)
+    fun getSelectedId(ctx: Context): String =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("selected_id", "") ?: ""
 
-    fun setBypassRu(ctx: Context, v: Boolean) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("bypass_ru", v).apply()
+    fun setSelectedId(ctx: Context, id: String) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("selected_id", id).apply()
     }
 
-    fun getAdGuard(ctx: Context): Boolean =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("adguard", false)
+    fun getBool(ctx: Context, key: String, def: Boolean): Boolean =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(key, def)
 
-    fun setAdGuard(ctx: Context, v: Boolean) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("adguard", v).apply()
+    fun setBool(ctx: Context, key: String, v: Boolean) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(key, v).apply()
+    }
+
+    fun getDnsMode(ctx: Context): String =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("dns_mode", "cloudflare") ?: "cloudflare"
+
+    fun setDnsMode(ctx: Context, mode: String) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("dns_mode", mode).apply()
     }
 
     fun fetchSubscription(urlStr: String): Pair<String, List<ServerItem>> {
@@ -124,6 +131,18 @@ object NexRayStore {
             maxOf(1, (System.currentTimeMillis() - start).toInt())
         } catch (_: Exception) {
             -1
+        }
+    }
+
+    fun checkExternalIp(): String {
+        return try {
+            val conn = (URL("https://ipify.org").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 5000
+                readTimeout = 5000
+            }
+            conn.inputStream.bufferedReader().use { it.readText().trim() }
+        } catch (_: Exception) {
+            "Не удалось определить"
         }
     }
 

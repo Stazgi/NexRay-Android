@@ -22,6 +22,7 @@ class NexRayVpnService : VpnService() {
         const val ACTION_START = "com.nexray.connect.START"
         const val ACTION_STOP = "com.nexray.connect.STOP"
         var isRunning = false
+        var lastError: String? = null
     }
 
     private var vpnInterface: ParcelFileDescriptor? = null
@@ -38,7 +39,7 @@ class NexRayVpnService : VpnService() {
         val adGuard = intent.getBooleanExtra("adguard", false)
 
         startForegroundNotification()
-        startVpn(vlessUrl, bypassRu, adGuard)
+        Thread { startVpn(vlessUrl, bypassRu, adGuard) }.start()
         return START_STICKY
     }
 
@@ -58,7 +59,12 @@ class NexRayVpnService : VpnService() {
 
     private fun startVpn(vlessUrl: String, bypassRu: Boolean, adGuard: Boolean) {
         try {
-            val configJson = buildXrayConfig(vlessUrl, bypassRu) ?: return
+            lastError = null
+            val configJson = buildXrayConfig(vlessUrl, bypassRu) ?: run {
+                lastError = "Ошибка разбора ссылки"
+                stopVpn()
+                return
+            }
             val dns = if (adGuard) "94.140.14.14" else "1.1.1.1"
 
             val builder = Builder()
@@ -69,7 +75,11 @@ class NexRayVpnService : VpnService() {
                 .setMtu(1500)
 
             runCatching { builder.addDisallowedApplication(packageName) }
-            val pfd = builder.establish() ?: return
+            val pfd = builder.establish() ?: run {
+                lastError = "Система не выдала VPN-интерфейс"
+                stopVpn()
+                return
+            }
             vpnInterface = pfd
 
             Seq.setContext(applicationContext)
@@ -81,18 +91,19 @@ class NexRayVpnService : VpnService() {
                 override fun startup(): Long = 0
             })
 
-            coreController?.startLoop(configJson, pfd.fd)
             isRunning = true
-        } catch (_: Exception) {
+            coreController?.startLoop(configJson, pfd.fd)
+        } catch (e: Exception) {
+            lastError = e.message
             stopVpn()
         }
     }
 
     private fun stopVpn() {
+        isRunning = false
         runCatching { coreController?.stopLoop() }
         runCatching { vpnInterface?.close() }
         vpnInterface = null
-        isRunning = false
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -107,7 +118,7 @@ class NexRayVpnService : VpnService() {
             val query = mutableMapOf<String, String>()
             uri.rawQuery?.split("&")?.forEach { pair ->
                 val parts = pair.split("=", limit = 2)
-                if (parts.size == 2) query[parts[0]] = URLDecoder.decode(parts[1], "UTF-8")
+                if (parts.size == 2) query[parts] = URLDecoder.decode(parts, "UTF-8")
             }
 
             val network = query["type"] ?: "tcp"

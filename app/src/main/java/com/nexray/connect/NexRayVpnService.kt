@@ -259,21 +259,62 @@ class NexRayVpnService : VpnService() {
                 .put(proxyOutbound)
                 .put(JSONObject().put("tag", "direct").put("protocol", "freedom"))
 
+                        if (useFragment) {
+                stream.put("sockopt", JSONObject().put("dialerProxy", "fragment"))
+            }
+
+            val user = JSONObject().put("id", uuid).put("encryption", "none")
+            if (flow.isNotEmpty() && !useMux) user.put("flow", flow)
+
+            val proxyOutbound = JSONObject()
+                .put("tag", "proxy")
+                .put("protocol", "vless")
+                .put("settings", JSONObject().put("vnext", JSONArray().put(
+                    JSONObject().put("address", host).put("port", port).put("users", JSONArray().put(user))
+                )))
+                .put("streamSettings", stream)
+
+            if (useMux) {
+                val conc = NexRayStore.getInt(ctx, "mux_conc", 8)
+                val xudpConc = NexRayStore.getInt(ctx, "mux_xudp_conc", 16)
+                val xudp443 = NexRayStore.getStr(ctx, "mux_udp443", "reject")
+                proxyOutbound.put("mux", JSONObject()
+                    .put("enabled", true)
+                    .put("concurrency", conc)
+                    .put("xudpConcurrency", xudpConc)
+                    .put("xudpProxyUDP443", xudp443))
+            }
+
+            val outbounds = JSONArray()
+                .put(proxyOutbound)
+                .put(JSONObject().put("tag", "direct").put("protocol", "freedom"))
+
             if (useFragment) {
+                val fragPackets = NexRayStore.getStr(ctx, "frag_packets", "tlshello")
+                val fragLen = NexRayStore.getStr(ctx, "frag_len", "100-200")
+                val fragInt = NexRayStore.getStr(ctx, "frag_int", "10-20")
+                val useNoises = NexRayStore.getBool(ctx, "use_noises", false)
+
+                val fragSettings = JSONObject().put("fragment", JSONObject()
+                    .put("packets", fragPackets)
+                    .put("length", fragLen)
+                    .put("interval", fragInt))
+
+                if (useNoises) {
+                    fragSettings.put("noises", JSONArray().put(
+                        JSONObject()
+                            .put("type", "rand")
+                            .put("packet", "10-20")
+                            .put("delay", "10-16")
+                    ))
+                }
+
                 outbounds.put(
                     JSONObject().put("tag", "fragment").put("protocol", "freedom")
-                        .put("settings", JSONObject().put("fragment", JSONObject()
-                            .put("packets", "tlshello").put("length", "10-20").put("interval", "10-20")))
+                        .put("settings", fragSettings)
                 )
             }
-
-            val socksSettings = JSONObject().put("udp", !blockUdp)
-            if (socksAuth) {
-                socksSettings.put("auth", "password").put("accounts", JSONArray().put(
-                    JSONObject().put("user", socksUser).put("pass", socksPass)
-                ))
-            }
-
+            
             val httpSettings = JSONObject()
             if (httpAuth) {
                 httpSettings.put("accounts", JSONArray().put(

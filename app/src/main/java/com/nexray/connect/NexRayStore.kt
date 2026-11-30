@@ -133,26 +133,18 @@ object NexRayStore {
             -1
         }
     }
-
     fun checkExternalIp(): String {
         return try {
-            val conn = (URL("https://ipify.org").openConnection() as HttpURLConnection).apply {
+            val conn = (URL("http://ip-api.com").openConnection() as HttpURLConnection).apply {
                 connectTimeout = 5000
                 readTimeout = 5000
             }
-            conn.inputStream.bufferedReader().use { it.readText().trim() }
+            val text = conn.inputStream.bufferedReader().use { it.readText().trim() }
+            val obj = JSONObject(text)
+            val ip = obj.optString("query", "")
+            val country = obj.optString("country", "")
+            if (ip.isNotEmpty()) "$ip ($country)" else "Не удалось определить"
         } catch (_: Exception) {
             "Не удалось определить"
         }
     }
-
-    private fun decodeB64(str: String): String? {
-        return try {
-            val clean = str.trim()
-            val bytes = Base64.decode(clean, Base64.DEFAULT)
-            String(bytes, Charsets.UTF_8)
-        } catch (_: Exception) {
-            null
-        }
-    }
-}

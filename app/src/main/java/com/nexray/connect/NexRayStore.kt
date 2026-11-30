@@ -133,7 +133,7 @@ object NexRayStore {
             -1
         }
     }
-    fun checkExternalIp(): String {
+        fun checkExternalIp(): String {
         return try {
             val conn = (URL("http://ip-api.com").openConnection() as HttpURLConnection).apply {
                 connectTimeout = 5000
@@ -148,3 +148,14 @@ object NexRayStore {
             "Не удалось определить"
         }
     }
+
+    private fun decodeB64(str: String): String? {
+        return try {
+            val clean = str.trim()
+            val bytes = Base64.decode(clean, Base64.DEFAULT)
+            String(bytes, Charsets.UTF_8)
+        } catch (_: Exception) {
+            null
+        }
+    }
+}

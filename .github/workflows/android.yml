@@ -19,10 +19,11 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Download Xray Core (libv2ray.aar)
+      - name: Download Xray Core and Tun2Socks AARs
         run: |
           mkdir -p app/libs
           gh release download -R 2dust/AndroidLibXrayLite -p "libv2ray.aar" -D app/libs
+          gh release download -R heiher/hev-socks5-tunnel -p "hev-socks5-tunnel.aar" -D app/libs
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -39,4 +40,3 @@ jobs:
         with:
           name: NexRay-v1.0.0-APK
           path: app/build/outputs/apk/debug/app-debug.apk
-          

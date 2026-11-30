@@ -13,14 +13,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -46,36 +41,42 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0A0D14)) {
-                    NexRayApp()
+                    NexRayMainApp()
                 }
             }
         }
     }
 }
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NexRayApp() {
+fun NexRayMainApp() {
     val ctx = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
 
-    var inputUrl by remember { mutableStateOf("") }
+    var currentTab by remember { mutableIntStateOf(0) }
+    var themeKey by remember { mutableStateOf(NexRayStore.getStr(ctx, "theme_key", "blue")) }
+    val accent = when (themeKey) {
+        "emerald" -> Color(0xFF10B981)
+        "violet" -> Color(0xFF7C4DFF)
+        else -> Color(0xFF2196F3)
+    }
+
     var servers by remember { mutableStateOf(NexRayStore.loadServers(ctx)) }
     var selected by remember {
         val savedId = NexRayStore.getSelectedId(ctx)
         mutableStateOf(servers.find { it.id == savedId } ?: servers.firstOrNull())
     }
-    var subUrl by remember { mutableStateOf(NexRayStore.getSubUrl(ctx)) }
-    var subTitle by remember { mutableStateOf(NexRayStore.getSubTitle(ctx)) }
+    var subInfo by remember { mutableStateOf(NexRayStore.loadSubInfo(ctx)) }
     var isConnected by remember { mutableStateOf(NexRayVpnService.isRunning) }
     var isLoading by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
+    var showAddDialog by remember { mutableStateOf(false) }
+    var dialogInput by remember { mutableStateOf("") }
 
     var bypassRu by remember { mutableStateOf(NexRayStore.getBool(ctx, "bypass_ru", true)) }
     var bypassLan by remember { mutableStateOf(NexRayStore.getBool(ctx, "bypass_lan", true)) }
     var autoUpdateSub by remember { mutableStateOf(NexRayStore.getBool(ctx, "auto_update_sub", false)) }
     var autoConnect by remember { mutableStateOf(NexRayStore.getBool(ctx, "auto_connect", false)) }
-    var dnsMode by remember { mutableStateOf(NexRayStore.getDnsMode(ctx)) }
+    var dnsMode by remember { mutableStateOf(NexRayStore.getStr(ctx, "dns_mode", "cloudflare")) }
 
     var elapsedSec by remember { mutableLongStateOf(0L) }
     var rxBytes by remember { mutableLongStateOf(0L) }
@@ -115,7 +116,7 @@ fun NexRayApp() {
             isConnected = false
             return
         }
-        if (selected == null) return
+        if (selected == null) { currentTab = 1; return }
         val prep = VpnService.prepare(ctx)
         if (prep != null) vpnLauncher.launch(prep) else launchVpnService()
     }
@@ -125,12 +126,11 @@ fun NexRayApp() {
         if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
             isLoading = true
             scope.launch(Dispatchers.IO) {
-                runCatching { NexRayStore.fetchSubscription(trimmed) }.onSuccess { (title, items) ->
+                runCatching { NexRayStore.fetchSubscription(trimmed) }.onSuccess { (info, items) ->
                     withContext(Dispatchers.Main) {
                         isLoading = false
-                        subUrl = trimmed
-                        subTitle = title
-                        NexRayStore.saveSub(ctx, trimmed, title)
+                        subInfo = info
+                        NexRayStore.saveSubInfo(ctx, info)
                         servers = servers.filter { !it.isFromSub } + items
                         if (selected == null || servers.none { it.id == selected?.id }) {
                             selected = servers.firstOrNull()
@@ -155,10 +155,8 @@ fun NexRayApp() {
 
     LaunchedEffect(Unit) {
         if (servers.isNotEmpty()) pingAll()
-        if (autoUpdateSub && subUrl.isNotEmpty()) importText(subUrl)
-        if (autoConnect && !isConnected && selected != null && VpnService.prepare(ctx) == null) {
-            launchVpnService()
-        }
+        if (autoUpdateSub && subInfo.url.isNotEmpty()) importText(subInfo.url)
+        if (autoConnect && !isConnected && selected != null && VpnService.prepare(ctx) == null) launchVpnService()
     }
 
     LaunchedEffect(isConnected) {
@@ -177,242 +175,252 @@ fun NexRayApp() {
         }
     }
 
-    if (showSettings) {
-        FullSettingsScreen(
-            bypassRu = bypassRu, onBypassRuChange = { bypassRu = it; NexRayStore.setBool(ctx, "bypass_ru", it) },
-            bypassLan = bypassLan, onBypassLanChange = { bypassLan = it; NexRayStore.setBool(ctx, "bypass_lan", it) },
-            autoUpdateSub = autoUpdateSub, onAutoUpdateChange = { autoUpdateSub = it; NexRayStore.setBool(ctx, "auto_update_sub", it) },
-            autoConnect = autoConnect, onAutoConnectChange = { autoConnect = it; NexRayStore.setBool(ctx, "auto_connect", it) },
-            dnsMode = dnsMode, onDnsModeChange = { dnsMode = it; NexRayStore.setDnsMode(ctx, it) },
-            onClearAll = {
-                subUrl = ""; subTitle = ""; NexRayStore.saveSub(ctx, "", "")
-                servers = emptyList(); selected = null; NexRayStore.saveServers(ctx, emptyList())
-                showSettings = false
-            },
-            onBack = { showSettings = false }
-        )
-        return
-    }
-        Scaffold(
-        containerColor = Color(0xFF0A0D14),
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF0A0D14)),
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Shield, contentDescription = null, tint = Color(0xFF2196F3), modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("NexRay", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    }
+    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF0A0D14))) {
+        when (currentTab) {
+            0 -> HomeTabScreen(
+                accent = accent,
+                isConnected = isConnected,
+                isLoading = isLoading,
+                selected = selected,
+                subInfo = subInfo,
+                elapsedSec = elapsedSec,
+                rxBytes = rxBytes,
+                txBytes = txBytes,
+                onTogglePower = { startOrStop() },
+                onOpenServers = { currentTab = 1 },
+                onShowAdd = { showAddDialog = true },
+                onPaste = { clipboard.getText()?.text?.let { importText(it) } }
+            )
+            1 -> ServersTabScreen(
+                accent = accent,
+                subInfo = subInfo,
+                servers = servers,
+                selectedId = selected?.id,
+                onSelect = { selected = it; NexRayStore.setSelectedId(ctx, it.id) },
+                onDeleteServer = { srv ->
+                    servers = servers.filterNot { it.id == srv.id }
+                    if (selected?.id == srv.id) selected = servers.firstOrNull()
+                    NexRayStore.saveServers(ctx, servers)
                 },
-                actions = {
-                    TextButton(onClick = { clipboard.getText()?.text?.let { importText(it) } }) { Text("Вставить", color = Color(0xFF2196F3)) }
-                    IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, contentDescription = "Настройки", tint = Color.Gray) }
+                onRefreshSub = { if (subInfo.url.isNotEmpty()) importText(subInfo.url) },
+                onDeleteSub = {
+                    subInfo = SubInfo(); NexRayStore.saveSubInfo(ctx, subInfo)
+                    servers = servers.filter { !it.isFromSub }
+                    if (servers.none { it.id == selected?.id }) selected = servers.firstOrNull()
+                    NexRayStore.saveServers(ctx, servers)
+                },
+                onPingAll = { pingAll() },
+                onSortByPing = { servers = servers.sortedBy { if ((it.pingMs ?: -1) <= 0) 99999 else it.pingMs } },
+                onShowAddDialog = { showAddDialog = true },
+                onPasteClipboard = { clipboard.getText()?.text?.let { importText(it) } }
+            )
+            2 -> SettingsTabScreen(
+                accent = accent,
+                themeKey = themeKey,
+                onThemeChange = { themeKey = it; NexRayStore.setStr(ctx, "theme_key", it) },
+                bypassRu = bypassRu,
+                onBypassRuChange = { bypassRu = it; NexRayStore.setBool(ctx, "bypass_ru", it) },
+                bypassLan = bypassLan,
+                onBypassLanChange = { bypassLan = it; NexRayStore.setBool(ctx, "bypass_lan", it) },
+                autoUpdateSub = autoUpdateSub,
+                onAutoUpdateChange = { autoUpdateSub = it; NexRayStore.setBool(ctx, "auto_update_sub", it) },
+                autoConnect = autoConnect,
+                onAutoConnectChange = { autoConnect = it; NexRayStore.setBool(ctx, "auto_connect", it) },
+                dnsMode = dnsMode,
+                onDnsModeChange = { dnsMode = it; NexRayStore.setStr(ctx, "dns_mode", it) },
+                onClearAll = {
+                    subInfo = SubInfo(); NexRayStore.saveSubInfo(ctx, subInfo)
+                    servers = emptyList(); selected = null; NexRayStore.saveServers(ctx, emptyList())
                 }
             )
         }
-    ) { pad ->
-        Column(modifier = Modifier.padding(pad).fillMaxSize().padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(8.dp))
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.size(120.dp).clip(CircleShape)
-                    .background(if (isConnected) Color(0xFF4CAF50).copy(alpha = 0.15f) else Color(0xFF2196F3).copy(alpha = 0.15f))
-                    .border(3.dp, if (isConnected) Color(0xFF4CAF50) else Color(0xFF2196F3), CircleShape)
-                    .clickable(enabled = selected != null || isConnected) { startOrStop() }
-            ) {
-                Icon(Icons.Default.PowerSettingsNew, contentDescription = "Power", tint = if (isConnected) Color(0xFF4CAF50) else Color(0xFF2196F3), modifier = Modifier.size(46.dp))
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(if (isConnected) "Подключено" else "Не подключено", color = if (isConnected) Color(0xFF4CAF50) else Color.Gray, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
-            selected?.let { Text(it.name, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp) }
-
-            if (isConnected) {
-                Spacer(Modifier.height(6.dp))
-                val timeStr = String.format(Locale.US, "%02d:%02d:%02d", elapsedSec / 3600, (elapsedSec % 3600) / 60, elapsedSec % 60)
-                Text("$timeStr  •  ↓ ${formatBytes(rxBytes)}  ↑ ${formatBytes(txBytes)}", color = Color(0xFF90CAF9), fontSize = 12.sp)
-            }
-
-            Spacer(Modifier.height(14.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = inputUrl, onValueChange = { inputUrl = it },
-                    placeholder = { Text("Вставьте подписку или vless://", fontSize = 13.sp) },
-                    singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)
+                Surface(
+            color = Color(0xFF141923),
+            shape = RoundedCornerShape(28.dp),
+            shadowElevation = 8.dp,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 24.dp, vertical = 14.dp)
+                .fillMaxWidth()
+        ) {
+            Row(modifier = Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val navItems = listOf(
+                    Triple(0, "Главная", Icons.Default.Home),
+                    Triple(1, "Серверы", Icons.Default.Dns),
+                    Triple(2, "Настройки", Icons.Default.Settings)
                 )
-                Spacer(Modifier.width(8.dp))
-                IconButton(onClick = { importText(inputUrl); inputUrl = "" }, enabled = inputUrl.isNotBlank() && !isLoading) {
-                    if (isLoading) CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-                    else Icon(Icons.Default.AddCircle, contentDescription = "Добавить", tint = Color(0xFF2196F3), modifier = Modifier.size(32.dp))
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-            LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (subUrl.isNotEmpty()) {
-                    item {
-                        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF141923)), shape = RoundedCornerShape(12.dp)) {
-                            Row(modifier = Modifier.padding(12.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(subTitle.ifEmpty { "Подписка" }, color = Color(0xFF2196F3), fontWeight = FontWeight.Bold)
-                                    Text(subUrl, color = Color.Gray, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                                IconButton(onClick = { importText(subUrl) }) { Icon(Icons.Default.Refresh, contentDescription = "Обновить", tint = Color(0xFF2196F3)) }
-                                IconButton(onClick = {
-                                    subUrl = ""; subTitle = ""; NexRayStore.saveSub(ctx, "", "")
-                                    servers = servers.filter { !it.isFromSub }
-                                    if (servers.none { it.id == selected?.id }) selected = servers.firstOrNull()
-                                    NexRayStore.saveServers(ctx, servers)
-                                }) { Icon(Icons.Default.Delete, contentDescription = "Удалить", tint = Color(0xFFE53935)) }
-                            }
-                        }
-                    }
-                }
-                item {
-                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("СЕРВЕРЫ (${servers.size})", color = Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.weight(1f))
-                        if (servers.isNotEmpty()) {
-                            TextButton(onClick = { pingAll() }) {
-                                Icon(Icons.Default.Speed, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp)); Text("Пинг", fontSize = 12.sp)
-                            }
-                        }
-                    }
-                }
-                items(servers, key = { it.id }) { srv ->
-                    val isSel = srv.id == selected?.id
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = if (isSel) Color(0xFF192233) else Color(0xFF141923)),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().clickable { selected = srv; NexRayStore.setSelectedId(ctx, srv.id) }
+                navItems.forEach { (idx, label, icon) ->
+                    val active = currentTab == idx
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(if (active) accent.copy(alpha = 0.2f) else Color.Transparent)
+                            .clickable { currentTab = idx }
+                            .padding(vertical = 10.dp)
                     ) {
-                        Row(modifier = Modifier.padding(12.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(srv.name, color = Color.White, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(srv.rawUrl.take(28) + "...", color = Color.Gray, fontSize = 11.sp)
-                            }
-                            srv.pingMs?.let { ms ->
-                                Text(
-                                    text = if (ms > 0) "$ms ms" else "Таймаут",
-                                    color = if (ms <= 0) Color(0xFFE53935) else if (ms < 150) Color(0xFF4CAF50) else if (ms < 350) Color(0xFFFF9800) else Color(0xFFE53935),
-                                    fontSize = 12.sp, modifier = Modifier.padding(horizontal = 8.dp)
-                                )
-                            }
-                            if (isSel) Icon(Icons.Default.CheckCircle, contentDescription = null, tint = Color(0xFF2196F3))
-                            IconButton(onClick = {
-                                servers = servers.filterNot { it.id == srv.id }
-                                if (isSel) selected = servers.firstOrNull()
-                                NexRayStore.saveServers(ctx, servers)
-                            }) { Icon(Icons.Default.Close, contentDescription = "Удалить", tint = Color.Gray, modifier = Modifier.size(18.dp)) }
+                        Icon(icon, contentDescription = label, tint = if (active) accent else Color.Gray, modifier = Modifier.size(20.dp))
+                        if (active) {
+                            Spacer(Modifier.width(6.dp))
+                            Text(label, color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
         }
     }
-}
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun FullSettingsScreen(
-    bypassRu: Boolean, onBypassRuChange: (Boolean) -> Unit,
-    bypassLan: Boolean, onBypassLanChange: (Boolean) -> Unit,
-    autoUpdateSub: Boolean, onAutoUpdateChange: (Boolean) -> Unit,
-    autoConnect: Boolean, onAutoConnectChange: (Boolean) -> Unit,
-    dnsMode: String, onDnsModeChange: (String) -> Unit,
-    onClearAll: () -> Unit, onBack: () -> Unit
-) {
-    val scope = rememberCoroutineScope()
-    var ipResult by remember { mutableStateOf("") }
-    var checkingIp by remember { mutableStateOf(false) }
 
-    Scaffold(
-        containerColor = Color(0xFF0A0D14),
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF0A0D14)),
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = Color.White) } },
-                title = { Text("Настройки", fontWeight = FontWeight.Bold, color = Color.White) }
+    if (showAddDialog) {
+        AlertDialog(
+            onDismissRequest = { showAddDialog = false },
+            title = { Text("Добавить конфигурацию") },
+            text = {
+                OutlinedTextField(
+                    value = dialogInput,
+                    onValueChange = { dialogInput = it },
+                    placeholder = { Text("https://... или vless://...") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { importText(dialogInput); dialogInput = ""; showAddDialog = false }) { Text("Добавить") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddDialog = false }) { Text("Отмена") }
+            }
+        )
+    }
+}
+@Composable
+fun HomeTabScreen(
+    accent: Color,
+    isConnected: Boolean,
+    isLoading: Boolean,
+    selected: ServerItem?,
+    subInfo: SubInfo,
+    elapsedSec: Long,
+    rxBytes: Long,
+    txBytes: Long,
+    onTogglePower: () -> Unit,
+    onOpenServers: () -> Unit,
+    onShowAdd: () -> Unit,
+    onPaste: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(Modifier.height(14.dp))
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Shield, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("NexRay", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Spacer(Modifier.width(6.dp))
+            Text("v1.0.0", fontSize = 12.sp, color = Color.Gray)
+            Spacer(Modifier.weight(1f))
+            if (isLoading) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = accent)
+        }
+
+        Spacer(Modifier.weight(1f))
+
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(148.dp)
+                .clip(CircleShape)
+                .background(if (isConnected) Color(0xFF10B981).copy(alpha = 0.14f) else accent.copy(alpha = 0.14f))
+                .border(4.dp, if (isConnected) Color(0xFF10B981) else accent, CircleShape)
+                .clickable { onTogglePower() }
+        ) {
+            Icon(
+                Icons.Default.PowerSettingsNew,
+                contentDescription = "Power",
+                tint = if (isConnected) Color(0xFF10B981) else accent,
+                modifier = Modifier.size(56.dp)
             )
         }
-    ) { pad ->
-        Column(modifier = Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("МАРШРУТИЗАЦИЯ", color = Color(0xFF2196F3), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF141923)), shape = RoundedCornerShape(14.dp)) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SettingSwitchRow("Обход сайтов РФ (.ru / .рф)", "Банки и Госуслуги работают напрямую", bypassRu, onBypassRuChange)
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
-                    SettingSwitchRow("Обход локальной сети (LAN)", "Доступ к роутеру и принтерам Wi-Fi", bypassLan, onBypassLanChange)
-                }
-            }
 
-            Text("DNS И БЕЗОПАСНОСТЬ", color = Color(0xFF2196F3), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF141923)), shape = RoundedCornerShape(14.dp)) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                        Triple("cloudflare", "Cloudflare DNS (1.1.1.1)", "Максимальная скорость отклика"),
-                        Triple("adguard", "AdGuard DNS (94.140.14.14)", "Блокировка рекламы и трекеров"),
-                        Triple("google", "Google DNS (8.8.8.8)", "Стандартный защищённый DNS")
-                    ).forEach { (key, title, sub) ->
-                        Row(modifier = Modifier.fillMaxWidth().clickable { onDnsModeChange(key) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selected = dnsMode == key, onClick = { onDnsModeChange(key) })
-                            Spacer(Modifier.width(8.dp))
-                            Column { Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium); Text(sub, color = Color.Gray, fontSize = 12.sp) }
-                        }
-                    }
-                }
-            }
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = if (isConnected) "Подключено" else "Нажмите для подключения",
+            color = if (isConnected) Color(0xFF10B981) else Color.Gray,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 16.sp
+        )
 
-            Text("ПОВЕДЕНИЕ ПРИЛОЖЕНИЯ", color = Color(0xFF2196F3), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF141923)), shape = RoundedCornerShape(14.dp)) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SettingSwitchRow("Автообновление подписки", "Обновлять серверы при открытии NexRay", autoUpdateSub, onAutoUpdateChange)
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
-                    SettingSwitchRow("Автоподключение", "Включать туннель при запуске приложения", autoConnect, onAutoConnectChange)
-                }
-            }
-
-            Text("ДИАГНОСТИКА И ДАННЫЕ", color = Color(0xFF2196F3), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF141923)), shape = RoundedCornerShape(14.dp)) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Проверить текущий IP", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            if (ipResult.isNotEmpty()) Text("Ваш IP: $ipResult", color = Color(0xFF4CAF50), fontSize = 12.sp)
-                        }
-                        Button(onClick = {
-                            checkingIp = true
-                            scope.launch(Dispatchers.IO) {
-                                val ip = NexRayStore.checkExternalIp()
-                                withContext(Dispatchers.Main) { ipResult = ip; checkingIp = false }
-                            }
-                        }, enabled = !checkingIp) { Text(if (checkingIp) "..." else "Узнать") }
-                    }
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
-                    TextButton(onClick = onClearAll, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.DeleteForever, contentDescription = null, tint = Color(0xFFE53935))
-                        Spacer(Modifier.width(8.dp)); Text("Удалить все серверы и подписки", color = Color(0xFFE53935))
-                    }
-                }
-            }
-            Text("NexRay v1.0.0  •  Ядро Xray-core", color = Color.Gray, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 16.dp))
+        if (isConnected) {
+            Spacer(Modifier.height(6.dp))
+            val timeStr = String.format(Locale.US, "%02d:%02d:%02d", elapsedSec / 3600, (elapsedSec % 3600) / 60, elapsedSec % 60)
+            Text(
+                text = "$timeStr  •  ↓ ${NexRayStore.formatBytes(rxBytes)}  ↑ ${NexRayStore.formatBytes(txBytes)}",
+                color = accent,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium
+            )
         }
-    }
-}
 
-@Composable
-fun SettingSwitchRow(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(modifier = Modifier.weight(1f)) { Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium); Text(subtitle, color = Color.Gray, fontSize = 12.sp) }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
-}
+        Spacer(Modifier.weight(1f))
 
-fun formatBytes(bytes: Long): String {
-    val kb = bytes / 1024.0; val mb = kb / 1024.0; val gb = mb / 1024.0
-    return when {
-        gb >= 1.0 -> String.format(Locale.US, "%.2f ГБ", gb)
-        mb >= 1.0 -> String.format(Locale.US, "%.1f МБ", mb)
-        else -> String.format(Locale.US, "%.0f КБ", kb)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF141923)),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.fillMaxWidth().clickable { onOpenServers() }
+        ) {
+            Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha = 0.16f))
+                ) {
+                    Icon(Icons.Default.Public, contentDescription = null, tint = accent)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = selected?.name ?: "Сервер не выбран",
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = subInfo.title.ifEmpty { "Нажмите, чтобы выбрать сервер" },
+                        color = Color.Gray,
+                        fontSize = 12.sp
+                    )
+                }
+                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray)
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = onShowAdd,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF141923)),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.weight(1f).height(48.dp)
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Добавить", color = Color.White, fontSize = 13.sp)
+            }
+            Button(
+                onClick = onPaste,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF141923)),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.weight(1f).height(48.dp)
+            ) {
+                Icon(Icons.Default.ContentPaste, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Вставить", color = Color.White, fontSize = 13.sp)
+            }
+        }
+
+        Spacer(Modifier.height(88.dp))
     }
 }

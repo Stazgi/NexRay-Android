@@ -157,11 +157,17 @@ object NexRayStore {
         } else raw.trim()
     }
 
-    fun fetchSubscription(urlStr: String): Pair<SubInfo, List<ServerItem>> {
+        fun fetchSubscription(ctx: Context, urlStr: String): Pair<SubInfo, List<ServerItem>> {
         val url = URL(urlStr)
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
-            setRequestProperty("User-Agent", "NexRay/1.0")
+            setRequestProperty("User-Agent", "NexRay/1.0.0")
+            if (getBool(ctx, "send_hwid", true)) {
+                setRequestProperty("x-hwid", getHwid(ctx))
+                setRequestProperty("x-device-os", "Android")
+                setRequestProperty("x-ver-os", android.os.Build.VERSION.RELEASE ?: "14")
+                setRequestProperty("x-device-model", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+            }
             connectTimeout = 8000
             readTimeout = 8000
         }
@@ -199,8 +205,8 @@ object NexRayStore {
             announce = announce
         )
         return Pair(info, parseLines(decoded, isSub = true))
-    }
-
+        }
+        
     fun parseLines(text: String, isSub: Boolean): List<ServerItem> {
         return text.lines().map { it.trim() }
             .filter { it.startsWith("vless://") }

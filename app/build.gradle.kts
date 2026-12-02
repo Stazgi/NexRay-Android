@@ -13,11 +13,25 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0.0"
+
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = file("nexray-release.jks")
+            storePassword = System.getenv("KEYSTORE_PASS") ?: "nexray2026"
+            keyAlias = "nexray"
+            keyPassword = System.getenv("KEYSTORE_PASS") ?: "nexray2026"
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
         }
     }
     compileOptions {
@@ -34,6 +48,7 @@ android {
         kotlinCompilerExtensionVersion = "1.5.8"
     }
 }
+
 dependencies {
     implementation("androidx.core:core-ktx:1.12.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")

@@ -126,7 +126,7 @@ fun NexRayMainApp() {
         if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
             isLoading = true
             scope.launch(Dispatchers.IO) {
-                runCatching { NexRayStore.fetchSubscription(trimmed) }.onSuccess { (info, items) ->
+                runCatching { NexRayStore.fetchSubscription(ctx, trimmed) }.onSuccess { (info, items) ->
                     withContext(Dispatchers.Main) {
                         isLoading = false
                         subInfo = info

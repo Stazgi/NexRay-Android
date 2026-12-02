@@ -1,59 +1,25 @@
 name: Build NexRay Release APK
 
 on:
-  push:
-    branches: [ "main" ]
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
-  build:
+  keygen:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-
       - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Download Xray Core and Tun2Socks AARs
+      - name: Generate Permanent Keystore
         run: |
-          mkdir -p app/libs
-          gh release download -R 2dust/AndroidLibXrayLite -p "libv2ray.aar" -D app/libs
-          gh release download -R heiher/hev-socks5-tunnel -p "hev-socks5-tunnel.aar" -D app/libs
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          keytool -genkeypair -v -keystore nexray-permanent.jks -alias nexray -keyalg RSA -keysize 2048 -validity 10000 -storepass "${{ secrets.KEYSTORE_PASS }}" -keypass "${{ secrets.KEYSTORE_PASS }}" -dname "CN=NexRay, OU=Connect, O=NexRay, L=Net, S=Net, C=RU"
+          base64 -w 0 nexray-permanent.jks > keystore_base64.txt
 
-      - name: Generate Release Keystore
-        run: |
-          keytool -genkeypair -v -keystore app/nexray-release.jks -alias nexray -keyalg RSA -keysize 2048 -validity 10000 -storepass nexray2026 -keypass nexray2026 -dname "CN=NexRay, OU=Connect, O=NexRay, L=Net, S=Net, C=RU"
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.5'
-          cache-disabled: true
-
-      - name: Build Release APK
-        run: |
-          gradle assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk NexRay-v1.0.0.apk
-
-      - name: Upload NexRay Release APK
+      - name: Upload Keystore Base64
         uses: actions/upload-artifact@v5
         with:
-          name: NexRay-v1.0.0-Release
-          path: NexRay-v1.0.0.apk
-
-      - name: Publish to GitHub Releases
-        run: |
-          gh release delete v1.0.0 -y || true
-          gh release create v1.0.0 NexRay-v1.0.0.apk --title "NexRay v1.0.0" --notes "Официальный релиз сетевого клиента NexRay для Android (arm64-v8a, ядро Xray-core)."
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          name: NexRay-Keystore-Base64
+          path: keystore_base64.txt

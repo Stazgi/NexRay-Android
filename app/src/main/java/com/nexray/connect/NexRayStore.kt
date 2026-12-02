@@ -233,49 +233,54 @@ object NexRayStore {
             -1
         }
     }
-    fun checkExternalIp(): String {
-        // 1. Основной источник: IPv4 + страна (://myip.com)
+    
+        fun checkExternalIp(): String {
+        val ipv4Regex = Regex("""\b(?:\d{1,3}\.){3}\d{1,3}\b""")
+
+        // 1. Основной источник: ://myip.com
         runCatching {
             val conn = (URL("https://://myip.com").openConnection() as HttpURLConnection).apply {
                 connectTimeout = 4000
                 readTimeout = 4000
             }
-            val obj = JSONObject(conn.inputStream.bufferedReader().use { it.readText().trim() })
-            val ip = obj.optString("ip", "")
-            val country = obj.optString("country", "")
-            if (ip.isNotEmpty() && !ip.contains(":")) return "$ip • $country"
-        }
-
-        // 2. Резерв 1: строго IPv4 через ipify + страна через ip-api
-        runCatching {
-            val ip = (URL("https://ipify.org").openConnection() as HttpURLConnection).apply {
-                connectTimeout = 4000
-                readTimeout = 4000
-            }.inputStream.bufferedReader().use { it.readText().trim() }
-            if (ip.isNotEmpty()) {
-                val info = runCatching {
-                    val c = (URL("http://ip-api.com").openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 3000
-                        readTimeout = 3000
-                    }
-                    JSONObject(c.inputStream.bufferedReader().use { it.readText() }).optString("country", "")
-                }.getOrDefault("")
-                return if (info.isNotEmpty()) "$ip • $info" else ip
+            val text = conn.inputStream.bufferedReader().use { it.readText().trim() }
+            if (!text.startsWith("<")) {
+                val obj = JSONObject(text)
+                val ip = obj.optString("ip", "")
+                val country = obj.optString("country", "")
+                if (ipv4Regex.matches(ip)) return if (country.isNotEmpty()) "$ip • $country" else ip
             }
         }
 
-        // 3. Резерв 2: ifconfig.me
+        // 2. Резерв 1: ipinfo.io/json
         runCatching {
-            val ip = (URL("https://ifconfig.me").openConnection() as HttpURLConnection).apply {
+            val conn = (URL("https://ipinfo.io").openConnection() as HttpURLConnection).apply {
+                setRequestProperty("Accept", "application/json")
+                connectTimeout = 4000
+                readTimeout = 4000
+            }
+            val text = conn.inputStream.bufferedReader().use { it.readText().trim() }
+            if (!text.startsWith("<")) {
+                val obj = JSONObject(text)
+                val ip = obj.optString("ip", "")
+                val country = obj.optString("country", "")
+                if (ipv4Regex.matches(ip)) return if (country.isNotEmpty()) "$ip • $country" else ip
+            }
+        }
+
+        // 3. Резерв 2: ifconfig.me/ip
+        runCatching {
+            val conn = (URL("https://ifconfig.me").openConnection() as HttpURLConnection).apply {
                 setRequestProperty("User-Agent", "curl/8.0")
                 connectTimeout = 4000
                 readTimeout = 4000
-            }.inputStream.bufferedReader().use { it.readText().trim() }
-            if (ip.isNotEmpty()) return ip
+            }
+            val text = conn.inputStream.bufferedReader().use { it.readText().trim() }
+            if (ipv4Regex.matches(text)) return text
         }
 
         return "Не удалось определить"
-    }
+        }
 
     fun formatBytes(bytes: Long): String {
         val kb = bytes / 1024.0

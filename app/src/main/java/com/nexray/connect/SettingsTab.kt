@@ -431,7 +431,7 @@ fun SettingsTabScreen(
                 HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
                 Row(
                     modifier = Modifier.fillMaxWidth().clickable {
-                        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me"))) }
+                        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/NexRayCore"))) }
                     },
                     verticalAlignment = Alignment.CenterVertically
                 ) {

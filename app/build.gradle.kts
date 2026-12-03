@@ -22,9 +22,9 @@ android {
     signingConfigs {
         create("release") {
             storeFile = file("nexray-release.jks")
-            storePassword = System.getenv("KEYSTORE_PASS") ?: "nexray2026"
+            storePassword = System.getenv("KEYSTORE_PASS") ?: ""
             keyAlias = "nexray"
-            keyPassword = System.getenv("KEYSTORE_PASS") ?: "nexray2026"
+            keyPassword = System.getenv("KEYSTORE_PASS") ?: ""
         }
     }
 

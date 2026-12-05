@@ -20,7 +20,8 @@ data class ServerItem(
     val name: String,
     val rawUrl: String,
     val pingMs: Int? = null,
-    val isFromSub: Boolean = false
+    val isFromSub: Boolean = false,
+    val subUrl: String = ""
 )
 
 data class SubInfo(
@@ -44,6 +45,7 @@ object NexRayStore {
             obj.put("name", it.name)
             obj.put("rawUrl", it.rawUrl)
             obj.put("isFromSub", it.isFromSub)
+            obj.put("subUrl", it.subUrl)
             arr.put(obj)
         }
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -60,45 +62,79 @@ object NexRayStore {
                     id = obj.optString("id", UUID.randomUUID().toString()),
                     name = obj.optString("name", "NexRay Server"),
                     rawUrl = obj.optString("rawUrl", ""),
-                    isFromSub = obj.optBoolean("isFromSub", false)
+                    isFromSub = obj.optBoolean("isFromSub", false),
+                    subUrl = obj.optString("subUrl", "")
                 )
             )
         }
         return res
     }
 
-    fun saveSubInfo(ctx: Context, info: SubInfo) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString("sub_url", info.url)
-            .putString("sub_title", info.title)
-            .putLong("sub_used", info.usedBytes)
-            .putLong("sub_total", info.totalBytes)
-            .putLong("sub_expire", info.expireSec)
-            .putString("sub_support", info.supportUrl)
-            .putString("sub_announce", info.announce)
-            .apply()
+    fun saveSubs(ctx: Context, list: List<SubInfo>) {
+        val arr = JSONArray()
+        list.forEach {
+            val obj = JSONObject()
+            obj.put("url", it.url)
+            obj.put("title", it.title)
+            obj.put("usedBytes", it.usedBytes)
+            obj.put("totalBytes", it.totalBytes)
+            obj.put("expireSec", it.expireSec)
+            obj.put("supportUrl", it.supportUrl)
+            obj.put("announce", it.announce)
+            arr.put(obj)
+        }
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString("subs_list", arr.toString()).apply()
     }
 
-    fun loadSubInfo(ctx: Context): SubInfo {
+    fun loadSubs(ctx: Context): List<SubInfo> {
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        return SubInfo(
-            url = p.getString("sub_url", "") ?: "",
-            title = p.getString("sub_title", "") ?: "",
-            usedBytes = p.getLong("sub_used", 0L),
-            totalBytes = p.getLong("sub_total", 0L),
-            expireSec = p.getLong("sub_expire", 0L),
-            supportUrl = p.getString("sub_support", "") ?: "",
-            announce = p.getString("sub_announce", "") ?: ""
-        )
+        val str = p.getString("subs_list", null)
+        if (str != null) {
+            val arr = JSONArray(str)
+            val res = mutableListOf<SubInfo>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                val u = obj.optString("url", "")
+                if (u.isNotEmpty()) {
+                    res.add(
+                        SubInfo(
+                            url = u,
+                            title = obj.optString("title", ""),
+                            usedBytes = obj.optLong("usedBytes", 0L),
+                            totalBytes = obj.optLong("totalBytes", 0L),
+                            expireSec = obj.optLong("expireSec", 0L),
+                            supportUrl = obj.optString("supportUrl", ""),
+                            announce = obj.optString("announce", "")
+                        )
+                    )
+                }
+            }
+            return res
+        }
+        val legacyUrl = p.getString("sub_url", "") ?: ""
+        return if (legacyUrl.isNotEmpty()) {
+            listOf(
+                SubInfo(
+                    url = legacyUrl,
+                    title = p.getString("sub_title", "") ?: "",
+                    usedBytes = p.getLong("sub_used", 0L),
+                    totalBytes = p.getLong("sub_total", 0L),
+                    expireSec = p.getLong("sub_expire", 0L),
+                    supportUrl = p.getString("sub_support", "") ?: "",
+                    announce = p.getString("sub_announce", "") ?: ""
+                )
+            )
+        } else emptyList()
     }
-
-    fun getSelectedId(ctx: Context): String =
+        fun getSelectedId(ctx: Context): String =
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("selected_id", "") ?: ""
 
     fun setSelectedId(ctx: Context, id: String) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("selected_id", id).apply()
     }
-        fun getBool(ctx: Context, key: String, def: Boolean): Boolean =
+
+    fun getBool(ctx: Context, key: String, def: Boolean): Boolean =
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(key, def)
 
     fun setBool(ctx: Context, key: String, v: Boolean) {
@@ -206,16 +242,16 @@ object NexRayStore {
             supportUrl = supportUrl,
             announce = announce
         )
-        return Pair(info, parseLines(decoded, isSub = true))
+        return Pair(info, parseLines(decoded, isSub = true, subUrl = urlStr))
     }
-        fun parseLines(text: String, isSub: Boolean): List<ServerItem> {
+        fun parseLines(text: String, isSub: Boolean, subUrl: String = ""): List<ServerItem> {
         val trimmed = text.trim()
 
         if (trimmed.startsWith("{")) {
             runCatching {
                 val obj = JSONObject(trimmed)
                 val name = obj.optString("remarks", "").ifEmpty { "NexRay JSON" }
-                return listOf(ServerItem(name = name, rawUrl = obj.toString(), isFromSub = isSub))
+                return listOf(ServerItem(name = name, rawUrl = obj.toString(), isFromSub = isSub, subUrl = subUrl))
             }
         }
 
@@ -226,7 +262,7 @@ object NexRayStore {
                 for (i in 0 until arr.length()) {
                     val obj = arr.optJSONObject(i) ?: continue
                     val name = obj.optString("remarks", "").ifEmpty { "NexRay JSON #${i + 1}" }
-                    res.add(ServerItem(name = name, rawUrl = obj.toString(), isFromSub = isSub))
+                    res.add(ServerItem(name = name, rawUrl = obj.toString(), isFromSub = isSub, subUrl = subUrl))
                 }
                 if (res.isNotEmpty()) return res
             }
@@ -239,7 +275,7 @@ object NexRayStore {
                 val name = if (hash != -1 && hash + 1 < link.length) {
                     runCatching { URLDecoder.decode(link.substring(hash + 1), "UTF-8") }.getOrDefault("NexRay Server")
                 } else "NexRay Server"
-                ServerItem(name = name, rawUrl = link, isFromSub = isSub)
+                ServerItem(name = name, rawUrl = link, isFromSub = isSub, subUrl = subUrl)
             }
     }
 

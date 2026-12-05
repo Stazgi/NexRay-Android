@@ -63,8 +63,7 @@ class NexRayVpnService : VpnService() {
             startForeground(1, notif)
         }
     }
-
-    private fun startVpn(vlessUrl: String) {
+        private fun startVpn(vlessUrl: String) {
         try {
             val ctx = applicationContext
             val useWakeLock = NexRayStore.getBool(ctx, "wake_lock", false)
@@ -157,8 +156,7 @@ class NexRayVpnService : VpnService() {
             stopVpn()
         }
     }
-
-    private fun resolveDnsServers(ctx: Context): List<String> {
+         private fun resolveDnsServers(ctx: Context): List<String> {
         return when (NexRayStore.getStr(ctx, "dns_mode", "cf_google")) {
             "cloudflare" -> listOf("1.1.1.1", "1.0.0.1")
             "google" -> listOf("8.8.8.8", "8.8.4.4")
@@ -171,7 +169,8 @@ class NexRayVpnService : VpnService() {
             else -> listOf("1.1.1.1", "8.8.8.8")
         }
     }
-        private fun stopVpn() {
+
+    private fun stopVpn() {
         isRunning = false
         runCatching { TProxyService.TProxyStopService() }
         runCatching { coreController?.stopLoop() }
@@ -185,7 +184,41 @@ class NexRayVpnService : VpnService() {
         stopSelf()
     }
 
-    private fun buildXrayConfig(urlStr: String): String? {
+    private fun buildLocalInbounds(
+        socksPort: Int,
+        socksAuth: Boolean,
+        httpAuth: Boolean,
+        socksUser: String,
+        socksPass: String,
+        blockUdp: Boolean,
+        routeOnly: Boolean
+    ): JSONArray {
+        val socksSettings = JSONObject().put("udp", !blockUdp)
+        if (socksAuth) {
+            socksSettings.put("auth", "password").put("accounts", JSONArray().put(
+                JSONObject().put("user", socksUser).put("pass", socksPass)
+            ))
+        }
+
+        val httpSettings = JSONObject()
+        if (httpAuth) {
+            httpSettings.put("accounts", JSONArray().put(
+                JSONObject().put("user", socksUser).put("pass", socksPass)
+            ))
+        }
+
+        val sniffing = JSONObject()
+            .put("enabled", true)
+            .put("destOverride", JSONArray().put("http").put("tls").put("quic"))
+            .put("routeOnly", routeOnly)
+
+        return JSONArray()
+            .put(JSONObject().put("tag", "socks").put("port", socksPort).put("listen", "127.0.0.1")
+                .put("protocol", "socks").put("settings", socksSettings).put("sniffing", sniffing))
+            .put(JSONObject().put("tag", "http").put("port", socksPort + 1).put("listen", "127.0.0.1")
+                .put("protocol", "http").put("settings", httpSettings).put("sniffing", sniffing))
+    }
+        private fun buildXrayConfig(urlStr: String): String? {
         return try {
             val ctx = applicationContext
             val bypassRu = NexRayStore.getBool(ctx, "bypass_ru", true)
@@ -200,7 +233,20 @@ class NexRayVpnService : VpnService() {
             val socksUser = NexRayStore.getSocksUser(ctx)
             val socksPass = NexRayStore.getSocksPass(ctx)
 
-            val uri = URI(urlStr)
+            val inbounds = buildLocalInbounds(socksPort, socksAuth, httpAuth, socksUser, socksPass, blockUdp, routeOnly)
+
+            val trimmed = urlStr.trim()
+            if (trimmed.startsWith("{")) {
+                val root = JSONObject(trimmed)
+                root.remove("remarks")
+                root.put("inbounds", inbounds)
+                if (!root.has("log")) {
+                    root.put("log", JSONObject().put("loglevel", "warning"))
+                }
+                return root.toString()
+            }
+
+            val uri = URI(trimmed)
             val uuid = uri.userInfo ?: return null
             val host = uri.host ?: return null
             val port = if (uri.port != -1) uri.port else 443
@@ -235,8 +281,7 @@ class NexRayVpnService : VpnService() {
             } else if (network == "grpc") {
                 stream.put("grpcSettings", JSONObject().put("serviceName", query["serviceName"] ?: ""))
             }
-
-            if (useFragment) {
+                        if (useFragment) {
                 stream.put("sockopt", JSONObject().put("dialerProxy", "fragment"))
             }
 
@@ -291,31 +336,6 @@ class NexRayVpnService : VpnService() {
                         .put("settings", fragSettings)
                 )
             }
-
-            val socksSettings = JSONObject().put("udp", !blockUdp)
-            if (socksAuth) {
-                socksSettings.put("auth", "password").put("accounts", JSONArray().put(
-                    JSONObject().put("user", socksUser).put("pass", socksPass)
-                ))
-            }
-
-            val httpSettings = JSONObject()
-            if (httpAuth) {
-                httpSettings.put("accounts", JSONArray().put(
-                    JSONObject().put("user", socksUser).put("pass", socksPass)
-                ))
-            }
-
-            val sniffing = JSONObject()
-                .put("enabled", true)
-                .put("destOverride", JSONArray().put("http").put("tls").put("quic"))
-                .put("routeOnly", routeOnly)
-
-            val inbounds = JSONArray()
-                .put(JSONObject().put("tag", "socks").put("port", socksPort).put("listen", "127.0.0.1")
-                    .put("protocol", "socks").put("settings", socksSettings).put("sniffing", sniffing))
-                .put(JSONObject().put("tag", "http").put("port", socksPort + 1).put("listen", "127.0.0.1")
-                    .put("protocol", "http").put("settings", httpSettings).put("sniffing", sniffing))
 
             val rules = JSONArray()
             if (bypassLan) {

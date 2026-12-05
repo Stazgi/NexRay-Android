@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
 @Composable
 fun NexRayMainApp() {
     val ctx = LocalContext.current
@@ -66,7 +67,7 @@ fun NexRayMainApp() {
         val savedId = NexRayStore.getSelectedId(ctx)
         mutableStateOf(servers.find { it.id == savedId } ?: servers.firstOrNull())
     }
-    var subInfo by remember { mutableStateOf(NexRayStore.loadSubInfo(ctx)) }
+    var subs by remember { mutableStateOf(NexRayStore.loadSubs(ctx)) }
     var isConnected by remember { mutableStateOf(NexRayVpnService.isRunning) }
     var isLoading by remember { mutableStateOf(false) }
     var showAddDialog by remember { mutableStateOf(false) }
@@ -81,8 +82,7 @@ fun NexRayMainApp() {
     var elapsedSec by remember { mutableLongStateOf(0L) }
     var rxBytes by remember { mutableLongStateOf(0L) }
     var txBytes by remember { mutableLongStateOf(0L) }
-
-    fun pingAll() {
+        fun pingAll() {
         servers.forEach { srv ->
             scope.launch(Dispatchers.IO) {
                 val ms = NexRayStore.measurePing(srv.rawUrl)
@@ -120,7 +120,8 @@ fun NexRayMainApp() {
         val prep = VpnService.prepare(ctx)
         if (prep != null) vpnLauncher.launch(prep) else launchVpnService()
     }
-        fun importText(raw: String) {
+
+    fun importText(raw: String) {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return
         if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
@@ -129,9 +130,9 @@ fun NexRayMainApp() {
                 runCatching { NexRayStore.fetchSubscription(ctx, trimmed) }.onSuccess { (info, items) ->
                     withContext(Dispatchers.Main) {
                         isLoading = false
-                        subInfo = info
-                        NexRayStore.saveSubInfo(ctx, info)
-                        servers = servers.filter { !it.isFromSub } + items
+                        subs = subs.filterNot { it.url == trimmed } + info
+                        NexRayStore.saveSubs(ctx, subs)
+                        servers = servers.filterNot { it.isFromSub && it.subUrl == trimmed } + items
                         if (selected == null || servers.none { it.id == selected?.id }) {
                             selected = servers.firstOrNull()
                             selected?.let { NexRayStore.setSelectedId(ctx, it.id) }
@@ -152,10 +153,11 @@ fun NexRayMainApp() {
             pingAll()
         }
     }
-
-    LaunchedEffect(Unit) {
+        LaunchedEffect(Unit) {
         if (servers.isNotEmpty()) pingAll()
-        if (autoUpdateSub && subInfo.url.isNotEmpty()) importText(subInfo.url)
+        if (autoUpdateSub && subs.isNotEmpty()) {
+            subs.forEach { importText(it.url) }
+        }
         if (autoConnect && !isConnected && selected != null && VpnService.prepare(ctx) == null) launchVpnService()
     }
 
@@ -177,23 +179,28 @@ fun NexRayMainApp() {
 
     Box(modifier = Modifier.fillMaxSize().background(Color(0xFF0A0D14))) {
         when (currentTab) {
-            0 -> HomeTabScreen(
-                accent = accent,
-                isConnected = isConnected,
-                isLoading = isLoading,
-                selected = selected,
-                subInfo = subInfo,
-                elapsedSec = elapsedSec,
-                rxBytes = rxBytes,
-                txBytes = txBytes,
-                onTogglePower = { startOrStop() },
-                onOpenServers = { currentTab = 1 },
-                onShowAdd = { showAddDialog = true },
-                onPaste = { clipboard.getText()?.text?.let { importText(it) } }
-            )
+            0 -> {
+                val activeSubTitle = subs.find { it.url == selected?.subUrl }?.title
+                    ?: subs.firstOrNull()?.title
+                    ?: ""
+                HomeTabScreen(
+                    accent = accent,
+                    isConnected = isConnected,
+                    isLoading = isLoading,
+                    selected = selected,
+                    subTitle = activeSubTitle,
+                    elapsedSec = elapsedSec,
+                    rxBytes = rxBytes,
+                    txBytes = txBytes,
+                    onTogglePower = { startOrStop() },
+                    onOpenServers = { currentTab = 1 },
+                    onShowAdd = { showAddDialog = true },
+                    onPaste = { clipboard.getText()?.text?.let { importText(it) } }
+                )
+            }
             1 -> ServersTabScreen(
                 accent = accent,
-                subInfo = subInfo,
+                subs = subs,
                 servers = servers,
                 selectedId = selected?.id,
                 onSelect = { selected = it; NexRayStore.setSelectedId(ctx, it.id) },
@@ -202,10 +209,11 @@ fun NexRayMainApp() {
                     if (selected?.id == srv.id) selected = servers.firstOrNull()
                     NexRayStore.saveServers(ctx, servers)
                 },
-                onRefreshSub = { if (subInfo.url.isNotEmpty()) importText(subInfo.url) },
-                onDeleteSub = {
-                    subInfo = SubInfo(); NexRayStore.saveSubInfo(ctx, subInfo)
-                    servers = servers.filter { !it.isFromSub }
+                onRefreshSub = { sub -> importText(sub.url) },
+                onDeleteSub = { sub ->
+                    subs = subs.filterNot { it.url == sub.url }
+                    NexRayStore.saveSubs(ctx, subs)
+                    servers = servers.filterNot { it.isFromSub && it.subUrl == sub.url }
                     if (servers.none { it.id == selected?.id }) selected = servers.firstOrNull()
                     NexRayStore.saveServers(ctx, servers)
                 },
@@ -214,7 +222,7 @@ fun NexRayMainApp() {
                 onShowAddDialog = { showAddDialog = true },
                 onPasteClipboard = { clipboard.getText()?.text?.let { importText(it) } }
             )
-            2 -> SettingsTabScreen(
+                        2 -> SettingsTabScreen(
                 accent = accent,
                 themeKey = themeKey,
                 onThemeChange = { themeKey = it; NexRayStore.setStr(ctx, "theme_key", it) },
@@ -229,12 +237,12 @@ fun NexRayMainApp() {
                 dnsMode = dnsMode,
                 onDnsModeChange = { dnsMode = it; NexRayStore.setStr(ctx, "dns_mode", it) },
                 onClearAll = {
-                    subInfo = SubInfo(); NexRayStore.saveSubInfo(ctx, subInfo)
+                    subs = emptyList(); NexRayStore.saveSubs(ctx, emptyList())
                     servers = emptyList(); selected = null; NexRayStore.saveServers(ctx, emptyList())
                 }
             )
         }
-                Surface(
+        Surface(
             color = Color(0xFF141923),
             shape = RoundedCornerShape(28.dp),
             shadowElevation = 8.dp,
@@ -300,7 +308,7 @@ fun HomeTabScreen(
     isConnected: Boolean,
     isLoading: Boolean,
     selected: ServerItem?,
-    subInfo: SubInfo,
+    subTitle: String,
     elapsedSec: Long,
     rxBytes: Long,
     txBytes: Long,
@@ -387,9 +395,11 @@ fun HomeTabScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = subInfo.title.ifEmpty { "Нажмите, чтобы выбрать сервер" },
+                        text = subTitle.ifEmpty { "Нажмите, чтобы выбрать сервер" },
                         color = Color.Gray,
-                        fontSize = 12.sp
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray)

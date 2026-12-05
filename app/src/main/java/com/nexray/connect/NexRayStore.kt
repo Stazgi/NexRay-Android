@@ -49,8 +49,7 @@ object NexRayStore {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString("servers", arr.toString()).apply()
     }
-
-    fun loadServers(ctx: Context): List<ServerItem> {
+        fun loadServers(ctx: Context): List<ServerItem> {
         val str = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("servers", null) ?: return emptyList()
         val arr = JSONArray(str)
         val res = mutableListOf<ServerItem>()
@@ -99,8 +98,7 @@ object NexRayStore {
     fun setSelectedId(ctx: Context, id: String) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("selected_id", id).apply()
     }
-
-    fun getBool(ctx: Context, key: String, def: Boolean): Boolean =
+        fun getBool(ctx: Context, key: String, def: Boolean): Boolean =
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(key, def)
 
     fun setBool(ctx: Context, key: String, v: Boolean) {
@@ -149,15 +147,14 @@ object NexRayStore {
         val digest = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray())
         return digest.take(8).joinToString("") { "%02X".format(it) }
     }
-
-    private fun parseHeaderText(raw: String?): String {
+        private fun parseHeaderText(raw: String?): String {
         if (raw.isNullOrBlank()) return ""
         return if (raw.startsWith("base64:")) {
             decodeB64(raw.removePrefix("base64:")) ?: raw
         } else raw.trim()
     }
 
-        fun fetchSubscription(ctx: Context, urlStr: String): Pair<SubInfo, List<ServerItem>> {
+    fun fetchSubscription(ctx: Context, urlStr: String): Pair<SubInfo, List<ServerItem>> {
         val url = URL(urlStr)
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
@@ -194,7 +191,12 @@ object NexRayStore {
         }
 
         val body = conn.inputStream.bufferedReader().use { it.readText() }
-        val decoded = decodeB64(body) ?: body
+        val trimmedBody = body.trim()
+        val decoded = if (trimmedBody.startsWith("{") || trimmedBody.startsWith("[")) {
+            trimmedBody
+        } else {
+            decodeB64(trimmedBody) ?: trimmedBody
+        }
         val info = SubInfo(
             url = urlStr,
             title = title,
@@ -205,10 +207,32 @@ object NexRayStore {
             announce = announce
         )
         return Pair(info, parseLines(decoded, isSub = true))
+    }
+        fun parseLines(text: String, isSub: Boolean): List<ServerItem> {
+        val trimmed = text.trim()
+
+        if (trimmed.startsWith("{")) {
+            runCatching {
+                val obj = JSONObject(trimmed)
+                val name = obj.optString("remarks", "").ifEmpty { "NexRay JSON" }
+                return listOf(ServerItem(name = name, rawUrl = obj.toString(), isFromSub = isSub))
+            }
         }
-        
-    fun parseLines(text: String, isSub: Boolean): List<ServerItem> {
-        return text.lines().map { it.trim() }
+
+        if (trimmed.startsWith("[")) {
+            runCatching {
+                val arr = JSONArray(trimmed)
+                val res = mutableListOf<ServerItem>()
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val name = obj.optString("remarks", "").ifEmpty { "NexRay JSON #${i + 1}" }
+                    res.add(ServerItem(name = name, rawUrl = obj.toString(), isFromSub = isSub))
+                }
+                if (res.isNotEmpty()) return res
+            }
+        }
+
+        return trimmed.lines().map { it.trim() }
             .filter { it.startsWith("vless://") }
             .map { link ->
                 val hash = link.lastIndexOf('#')
@@ -221,9 +245,15 @@ object NexRayStore {
 
     fun measurePing(rawUrl: String): Int {
         return try {
-            val uri = URI(rawUrl)
-            val host = uri.host ?: return -1
-            val port = if (uri.port != -1) uri.port else 443
+            val trimmed = rawUrl.trim()
+            val (host, port) = if (trimmed.startsWith("{")) {
+                extractHostPortFromJson(trimmed) ?: return -1
+            } else {
+                val uri = URI(trimmed)
+                val h = uri.host ?: return -1
+                val p = if (uri.port != -1) uri.port else 443
+                Pair(h, p)
+            }
             val start = System.currentTimeMillis()
             Socket().use { socket ->
                 socket.connect(InetSocketAddress(host, port), 3000)
@@ -233,54 +263,50 @@ object NexRayStore {
             -1
         }
     }
-    
-        fun checkExternalIp(): String {
+
+    private fun extractHostPortFromJson(jsonStr: String): Pair<String, Int>? {
+        return runCatching {
+            val root = JSONObject(jsonStr)
+            val outbounds = root.optJSONArray("outbounds") ?: return null
+            for (i in 0 until outbounds.length()) {
+                val out = outbounds.optJSONObject(i) ?: continue
+                val settings = out.optJSONObject("settings") ?: continue
+                val vnext = settings.optJSONArray("vnext")
+                if (vnext != null && vnext.length() > 0) {
+                    val server = vnext.getJSONObject(0)
+                    val addr = server.optString("address", "")
+                    val port = server.optInt("port", 443)
+                    if (addr.isNotEmpty()) return Pair(addr, port)
+                }
+            }
+            null
+        }.getOrNull()
+    }
+
+    fun checkExternalIp(): String {
         val ipv4Regex = Regex("""\b(?:\d{1,3}\.){3}\d{1,3}\b""")
-
-        // 1. Основной источник: ://myip.com
-        runCatching {
-            val conn = (URL("https://://myip.com").openConnection() as HttpURLConnection).apply {
-                connectTimeout = 4000
-                readTimeout = 4000
-            }
-            val text = conn.inputStream.bufferedReader().use { it.readText().trim() }
-            if (!text.startsWith("<")) {
-                val obj = JSONObject(text)
-                val ip = obj.optString("ip", "")
-                val country = obj.optString("country", "")
-                if (ipv4Regex.matches(ip)) return if (country.isNotEmpty()) "$ip • $country" else ip
-            }
-        }
-
-        // 2. Резерв 1: ipinfo.io/json
-        runCatching {
-            val conn = (URL("https://ipinfo.io").openConnection() as HttpURLConnection).apply {
-                setRequestProperty("Accept", "application/json")
-                connectTimeout = 4000
-                readTimeout = 4000
-            }
-            val text = conn.inputStream.bufferedReader().use { it.readText().trim() }
-            if (!text.startsWith("<")) {
-                val obj = JSONObject(text)
-                val ip = obj.optString("ip", "")
-                val country = obj.optString("country", "")
-                if (ipv4Regex.matches(ip)) return if (country.isNotEmpty()) "$ip • $country" else ip
+        val urls = listOf(
+            "https://myip.com",
+            "https://ipinfo.io"
+        )
+        for (u in urls) {
+            runCatching {
+                val conn = (URL(u).openConnection() as HttpURLConnection).apply {
+                    setRequestProperty("Accept", "application/json")
+                    connectTimeout = 4000
+                    readTimeout = 4000
+                }
+                val text = conn.inputStream.bufferedReader().use { it.readText().trim() }
+                if (!text.startsWith("<")) {
+                    val obj = JSONObject(text)
+                    val ip = obj.optString("ip", "")
+                    val country = obj.optString("country", "")
+                    if (ipv4Regex.matches(ip)) return if (country.isNotEmpty()) "$ip • $country" else ip
+                }
             }
         }
-
-        // 3. Резерв 2: ifconfig.me/ip
-        runCatching {
-            val conn = (URL("https://ifconfig.me").openConnection() as HttpURLConnection).apply {
-                setRequestProperty("User-Agent", "curl/8.0")
-                connectTimeout = 4000
-                readTimeout = 4000
-            }
-            val text = conn.inputStream.bufferedReader().use { it.readText().trim() }
-            if (ipv4Regex.matches(text)) return text
-        }
-
         return "Не удалось определить"
-        }
+    }
 
     fun formatBytes(bytes: Long): String {
         val kb = bytes / 1024.0

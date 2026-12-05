@@ -68,17 +68,16 @@ private fun formatServerSubtitle(rawUrl: String): String {
         "VLESS • $net • $sec • :$port"
     }.getOrDefault("VLESS")
 }
-
 @Composable
 fun ServersTabScreen(
     accent: Color,
-    subInfo: SubInfo,
+    subs: List<SubInfo>,
     servers: List<ServerItem>,
     selectedId: String?,
     onSelect: (ServerItem) -> Unit,
     onDeleteServer: (ServerItem) -> Unit,
-    onRefreshSub: () -> Unit,
-    onDeleteSub: () -> Unit,
+    onRefreshSub: (SubInfo) -> Unit,
+    onDeleteSub: (SubInfo) -> Unit,
     onPingAll: () -> Unit,
     onSortByPing: () -> Unit,
     onShowAddDialog: () -> Unit,
@@ -87,7 +86,7 @@ fun ServersTabScreen(
     val ctx = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var search by remember { mutableStateOf("") }
-    var copiedSub by remember { mutableStateOf(false) }
+    var copiedUrl by remember { mutableStateOf("") }
 
     val filtered = remember(servers, search) {
         if (search.isBlank()) servers
@@ -101,7 +100,7 @@ fun ServersTabScreen(
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("Серверы", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text("${servers.size} доступно", fontSize = 12.sp, color = Color.Gray)
+                Text("${servers.size} доступно • ${subs.size} подп.", fontSize = 12.sp, color = Color.Gray)
             }
             IconButton(onClick = onSortByPing) {
                 Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Сортировать по пингу", tint = accent)
@@ -137,90 +136,90 @@ fun ServersTabScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(bottom = 96.dp)
         ) {
-            if (subInfo.url.isNotEmpty()) {
-                item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF141923)),
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.RssFeed, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
+                        items(subs, key = { it.url }) { subInfo ->
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF141923)),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.RssFeed, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = subInfo.title.ifEmpty { "Активная подписка" },
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(onClick = { onRefreshSub(subInfo) }, modifier = Modifier.size(32.dp)) {
+                                Icon(Icons.Default.Refresh, contentDescription = "Обновить", tint = accent, modifier = Modifier.size(18.dp))
+                            }
+                            IconButton(
+                                onClick = {
+                                    clipboard.setText(AnnotatedString(subInfo.url))
+                                    copiedUrl = subInfo.url
+                                },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    if (copiedUrl == subInfo.url) Icons.Default.Check else Icons.Default.ContentCopy,
+                                    contentDescription = "Копировать ссылку",
+                                    tint = accent,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+                            IconButton(onClick = { onDeleteSub(subInfo) }, modifier = Modifier.size(32.dp)) {
+                                Icon(Icons.Default.DeleteOutline, contentDescription = "Удалить", tint = Color(0xFFE53935), modifier = Modifier.size(18.dp))
+                            }
+                        }
+
+                        if (subInfo.totalBytes > 0L) {
+                            val progress = (subInfo.usedBytes.toFloat() / subInfo.totalBytes.toFloat()).coerceIn(0f, 1f)
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                color = accent,
+                                trackColor = Color.White.copy(alpha = 0.1f),
+                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp))
+                            )
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                val daysLeft = if (subInfo.expireSec > 0L) {
+                                    val diff = (subInfo.expireSec - System.currentTimeMillis() / 1000L) / 86400L
+                                    if (diff > 0) "Осталось $diff дн." else "Срок истёк"
+                                } else "Безлимит по времени"
+                                Text(daysLeft, color = Color.Gray, fontSize = 11.sp, modifier = Modifier.weight(1f))
                                 Text(
-                                    text = subInfo.title.ifEmpty { "Активная подписка" },
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
-                                    modifier = Modifier.weight(1f)
+                                    "${NexRayStore.formatBytes(subInfo.usedBytes)} / ${NexRayStore.formatBytes(subInfo.totalBytes)}",
+                                    color = Color.LightGray,
+                                    fontSize = 11.sp
                                 )
-                                IconButton(onClick = onRefreshSub, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.Default.Refresh, contentDescription = "Обновить", tint = accent, modifier = Modifier.size(18.dp))
-                                }
-                                IconButton(
-                                    onClick = {
-                                        clipboard.setText(AnnotatedString(subInfo.url))
-                                        copiedSub = true
-                                    },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        if (copiedSub) Icons.Default.Check else Icons.Default.ContentCopy,
-                                        contentDescription = "Копировать ссылку",
-                                        tint = accent,
-                                        modifier = Modifier.size(17.dp)
-                                    )
-                                }
-                                IconButton(onClick = onDeleteSub, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.Default.DeleteOutline, contentDescription = "Удалить", tint = Color(0xFFE53935), modifier = Modifier.size(18.dp))
-                                }
                             }
+                        }
 
-                                                        if (subInfo.totalBytes > 0L) {
-                                val progress = (subInfo.usedBytes.toFloat() / subInfo.totalBytes.toFloat()).coerceIn(0f, 1f)
-                                LinearProgressIndicator(
-                                    progress = { progress },
-                                    color = accent,
-                                    trackColor = Color.White.copy(alpha = 0.1f),
-                                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp))
-                                )
-                                Row(modifier = Modifier.fillMaxWidth()) {
-                                    val daysLeft = if (subInfo.expireSec > 0L) {
-                                        val diff = (subInfo.expireSec - System.currentTimeMillis() / 1000L) / 86400L
-                                        if (diff > 0) "Осталось $diff дн." else "Срок истёк"
-                                    } else "Безлимит по времени"
-                                    Text(daysLeft, color = Color.Gray, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                                    Text(
-                                        "${NexRayStore.formatBytes(subInfo.usedBytes)} / ${NexRayStore.formatBytes(subInfo.totalBytes)}",
-                                        color = Color.LightGray,
-                                        fontSize = 11.sp
-                                    )
-                                }
-                            }
+                        if (subInfo.announce.isNotEmpty()) {
+                            Text(subInfo.announce, color = Color.LightGray, fontSize = 12.sp)
+                        }
 
-                            if (subInfo.announce.isNotEmpty()) {
-                                Text(subInfo.announce, color = Color.LightGray, fontSize = 12.sp)
-                            }
-
-                            if (subInfo.supportUrl.isNotEmpty()) {
-                                FilledTonalButton(
-                                    onClick = {
-                                        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(subInfo.supportUrl))) }
-                                    },
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.height(32.dp)
-                                ) {
-                                    Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Поддержка", color = Color.White, fontSize = 12.sp)
-                                }
+                        if (subInfo.supportUrl.isNotEmpty()) {
+                            FilledTonalButton(
+                                onClick = {
+                                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(subInfo.supportUrl))) }
+                                },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.height(32.dp)
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Поддержка", color = Color.White, fontSize = 12.sp)
                             }
                         }
                     }
                 }
             }
-            if (filtered.isEmpty()) {
+                        if (filtered.isEmpty()) {
                 item {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),

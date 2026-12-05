@@ -24,6 +24,50 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.json.JSONObject
+import java.net.URI
+
+private fun formatServerSubtitle(rawUrl: String): String {
+    val trimmed = rawUrl.trim()
+    if (trimmed.startsWith("{")) {
+        return runCatching {
+            val root = JSONObject(trimmed)
+            val routing = root.optJSONObject("routing")
+            val balancers = routing?.optJSONArray("balancers")
+            if (balancers != null && balancers.length() > 0) {
+                return@runCatching "Xray JSON • Автобалансировщик ⚡"
+            }
+            val outbounds = root.optJSONArray("outbounds")
+            if (outbounds != null) {
+                for (i in 0 until outbounds.length()) {
+                    val out = outbounds.optJSONObject(i) ?: continue
+                    val proto = out.optString("protocol", "")
+                    if (proto == "vless" || proto == "vmess" || proto == "trojan") {
+                        val vnext = out.optJSONObject("settings")?.optJSONArray("vnext")
+                        val port = if (vnext != null && vnext.length() > 0) vnext.getJSONObject(0).optInt("port", 443) else 443
+                        val stream = out.optJSONObject("streamSettings")
+                        val net = (stream?.optString("network", "tcp") ?: "tcp").uppercase()
+                        val sec = (stream?.optString("security", "none") ?: "none").uppercase()
+                        return@runCatching "${proto.uppercase()} • $net • $sec • :$port"
+                    }
+                }
+            }
+            "Xray JSON • Умный профиль"
+        }.getOrDefault("Xray JSON")
+    }
+
+    return runCatching {
+        val uri = URI(trimmed)
+        val port = if (uri.port != -1) uri.port else 443
+        val params = uri.rawQuery?.split("&")?.associate {
+            val p = it.split("=", limit = 2)
+            p.first() to (p.getOrNull(1) ?: "")
+        } ?: emptyMap()
+        val net = (params["type"] ?: "tcp").uppercase()
+        val sec = (params["security"] ?: "none").uppercase()
+        "VLESS • $net • $sec • :$port"
+    }.getOrDefault("VLESS")
+}
 
 @Composable
 fun ServersTabScreen(
@@ -87,7 +131,7 @@ fun ServersTabScreen(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp)
         )
-                Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(12.dp))
         LazyColumn(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -132,7 +176,7 @@ fun ServersTabScreen(
                                 }
                             }
 
-                            if (subInfo.totalBytes > 0L) {
+                                                        if (subInfo.totalBytes > 0L) {
                                 val progress = (subInfo.usedBytes.toFloat() / subInfo.totalBytes.toFloat()).coerceIn(0f, 1f)
                                 LinearProgressIndicator(
                                     progress = { progress },
@@ -176,7 +220,7 @@ fun ServersTabScreen(
                     }
                 }
             }
-                        if (filtered.isEmpty()) {
+            if (filtered.isEmpty()) {
                 item {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
@@ -195,6 +239,7 @@ fun ServersTabScreen(
 
             items(filtered, key = { it.id }) { srv ->
                 val isSel = srv.id == selectedId
+                val subtitle = remember(srv.rawUrl) { formatServerSubtitle(srv.rawUrl) }
                 Card(
                     colors = CardDefaults.cardColors(containerColor = if (isSel) accent.copy(alpha = 0.16f) else Color(0xFF141923)),
                     shape = RoundedCornerShape(14.dp),
@@ -203,7 +248,7 @@ fun ServersTabScreen(
                     Row(modifier = Modifier.padding(12.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(srv.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("VLESS • ${srv.rawUrl.take(24)}...", color = Color.Gray, fontSize = 11.sp)
+                            Text(subtitle, color = Color.Gray, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         srv.pingMs?.let { ms ->
                             Text(

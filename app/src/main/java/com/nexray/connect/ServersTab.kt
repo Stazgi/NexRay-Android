@@ -2,6 +2,7 @@ package com.nexray.connect
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,6 +27,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
 import java.net.URI
+
+private val CardGray = Color(0xFF22252E)
+private val BorderLight = Color.White.copy(alpha = 0.08f)
 
 private fun formatServerSubtitle(rawUrl: String): String {
     val trimmed = rawUrl.trim()
@@ -68,6 +72,7 @@ private fun formatServerSubtitle(rawUrl: String): String {
         "VLESS • $net • $sec • :$port"
     }.getOrDefault("VLESS")
 }
+
 @Composable
 fun ServersTabScreen(
     accent: Color,
@@ -96,83 +101,94 @@ fun ServersTabScreen(
     Column(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)
     ) {
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Серверы", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text("${servers.size} доступно • ${subs.size} подп.", fontSize = 12.sp, color = Color.Gray)
+                Text("Серверы", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF1F3F9))
+                Text("${servers.size} доступно • ${subs.size} подп.", fontSize = 13.sp, color = Color(0xFF9AA0B2))
             }
-            IconButton(onClick = onSortByPing) {
-                Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Сортировать по пингу", tint = accent)
-            }
-            IconButton(onClick = onPingAll) {
-                Icon(Icons.Default.Speed, contentDescription = "Пинг всех", tint = accent)
-            }
-            IconButton(onClick = onShowAddDialog) {
-                Icon(Icons.Default.AddCircle, contentDescription = "Добавить", tint = accent)
+            Surface(color = CardGray, shape = RoundedCornerShape(14.dp)) {
+                Row {
+                    IconButton(onClick = onSortByPing) {
+                        Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Сортировать", tint = accent)
+                    }
+                    IconButton(onClick = onPingAll) {
+                        Icon(Icons.Default.Speed, contentDescription = "Пинг всех", tint = accent)
+                    }
+                    IconButton(onClick = onShowAddDialog) {
+                        Icon(Icons.Default.AddCircle, contentDescription = "Добавить", tint = accent)
+                    }
+                }
             }
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         OutlinedTextField(
             value = search,
             onValueChange = { search = it },
-            placeholder = { Text("Поиск по стране или названию...", fontSize = 13.sp) },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color.Gray) },
+            placeholder = { Text("Поиск по стране или названию...", fontSize = 14.sp, color = Color(0xFF9AA0B2)) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF9AA0B2)) },
             trailingIcon = {
                 if (search.isNotEmpty()) {
                     IconButton(onClick = { search = "" }) {
-                        Icon(Icons.Default.Close, contentDescription = null, tint = Color.Gray)
+                        Icon(Icons.Default.Close, contentDescription = null, tint = Color(0xFF9AA0B2))
                     }
                 }
             },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = CardGray,
+                unfocusedContainerColor = CardGray,
+                focusedBorderColor = accent,
+                unfocusedBorderColor = BorderLight
+            ),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp)
+            shape = RoundedCornerShape(18.dp)
         )
         Spacer(Modifier.height(12.dp))
-        LazyColumn(
+                LazyColumn(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(bottom = 96.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(bottom = 98.dp)
         ) {
-                        items(subs, key = { it.url }) { subInfo ->
+            items(subs, key = { it.url }) { subInfo ->
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF141923)),
-                    shape = RoundedCornerShape(16.dp)
+                    colors = CardDefaults.cardColors(containerColor = CardGray),
+                    shape = RoundedCornerShape(22.dp),
+                    modifier = Modifier.border(1.dp, BorderLight, RoundedCornerShape(22.dp))
                 ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.RssFeed, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.RssFeed, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = subInfo.title.ifEmpty { "Активная подписка" },
-                                color = Color.White,
+                                color = Color(0xFFF1F3F9),
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 15.sp,
+                                fontSize = 16.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
-                            IconButton(onClick = { onRefreshSub(subInfo) }, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.Default.Refresh, contentDescription = "Обновить", tint = accent, modifier = Modifier.size(18.dp))
+                            IconButton(onClick = { onRefreshSub(subInfo) }, modifier = Modifier.size(34.dp)) {
+                                Icon(Icons.Default.Refresh, contentDescription = "Обновить", tint = accent, modifier = Modifier.size(19.dp))
                             }
                             IconButton(
                                 onClick = {
                                     clipboard.setText(AnnotatedString(subInfo.url))
                                     copiedUrl = subInfo.url
                                 },
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.size(34.dp)
                             ) {
                                 Icon(
                                     if (copiedUrl == subInfo.url) Icons.Default.Check else Icons.Default.ContentCopy,
-                                    contentDescription = "Копировать ссылку",
+                                    contentDescription = "Копировать",
                                     tint = accent,
-                                    modifier = Modifier.size(17.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
-                            IconButton(onClick = { onDeleteSub(subInfo) }, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.Default.DeleteOutline, contentDescription = "Удалить", tint = Color(0xFFE53935), modifier = Modifier.size(18.dp))
+                            IconButton(onClick = { onDeleteSub(subInfo) }, modifier = Modifier.size(34.dp)) {
+                                Icon(Icons.Default.DeleteOutline, contentDescription = "Удалить", tint = Color(0xFFEF5350), modifier = Modifier.size(19.dp))
                             }
                         }
 
@@ -181,25 +197,26 @@ fun ServersTabScreen(
                             LinearProgressIndicator(
                                 progress = { progress },
                                 color = accent,
-                                trackColor = Color.White.copy(alpha = 0.1f),
-                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp))
+                                trackColor = Color.White.copy(alpha = 0.12f),
+                                modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(6.dp))
                             )
                             Row(modifier = Modifier.fillMaxWidth()) {
                                 val daysLeft = if (subInfo.expireSec > 0L) {
                                     val diff = (subInfo.expireSec - System.currentTimeMillis() / 1000L) / 86400L
                                     if (diff > 0) "Осталось $diff дн." else "Срок истёк"
                                 } else "Безлимит по времени"
-                                Text(daysLeft, color = Color.Gray, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                                Text(daysLeft, color = Color(0xFF9AA0B2), fontSize = 12.sp, modifier = Modifier.weight(1f))
                                 Text(
                                     "${NexRayStore.formatBytes(subInfo.usedBytes)} / ${NexRayStore.formatBytes(subInfo.totalBytes)}",
-                                    color = Color.LightGray,
-                                    fontSize = 11.sp
+                                    color = Color(0xFFD0D5E2),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium
                                 )
                             }
                         }
 
                         if (subInfo.announce.isNotEmpty()) {
-                            Text(subInfo.announce, color = Color.LightGray, fontSize = 12.sp)
+                            Text(subInfo.announce, color = Color(0xFFD0D5E2), fontSize = 13.sp)
                         }
 
                         if (subInfo.supportUrl.isNotEmpty()) {
@@ -207,27 +224,33 @@ fun ServersTabScreen(
                                 onClick = {
                                     runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(subInfo.supportUrl))) }
                                 },
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.height(32.dp)
+                                colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xFF2C303C)),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.height(34.dp)
                             ) {
-                                Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
+                                Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Поддержка", color = Color.White, fontSize = 12.sp)
+                                Text("Поддержка", color = Color(0xFFF1F3F9), fontSize = 12.sp)
                             }
                         }
                     }
                 }
             }
-                        if (filtered.isEmpty()) {
+
+            if (filtered.isEmpty()) {
                 item {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 36.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("Список серверов пуст", color = Color.Gray, fontSize = 14.sp)
-                        Spacer(Modifier.height(10.dp))
-                        Button(onClick = onPasteClipboard, colors = ButtonDefaults.buttonColors(containerColor = accent)) {
+                        Text("Список серверов пуст", color = Color(0xFF9AA0B2), fontSize = 14.sp)
+                        Spacer(Modifier.height(12.dp))
+                        Button(
+                            onClick = onPasteClipboard,
+                            colors = ButtonDefaults.buttonColors(containerColor = accent),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
                             Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Вставить из буфера")
@@ -240,32 +263,49 @@ fun ServersTabScreen(
                 val isSel = srv.id == selectedId
                 val subtitle = remember(srv.rawUrl) { formatServerSubtitle(srv.rawUrl) }
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = if (isSel) accent.copy(alpha = 0.16f) else Color(0xFF141923)),
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth().clickable { onSelect(srv) }
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (isSel) accent.copy(alpha = 0.16f) else CardGray
+                    ),
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(
+                            width = if (isSel) 1.5.dp else 1.dp,
+                            color = if (isSel) accent.copy(alpha = 0.6f) else BorderLight,
+                            shape = RoundedCornerShape(18.dp)
+                        )
+                        .clickable { onSelect(srv) }
                 ) {
-                    Row(modifier = Modifier.padding(12.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(modifier = Modifier.padding(14.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(srv.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(subtitle, color = Color.Gray, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(srv.name, color = Color(0xFFF1F3F9), fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.height(2.dp))
+                            Text(subtitle, color = Color(0xFF9AA0B2), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         srv.pingMs?.let { ms ->
-                            Text(
-                                text = if (ms > 0) "$ms ms" else "Таймаут",
-                                color = when {
-                                    ms <= 0 -> Color(0xFFE53935)
-                                    ms < 150 -> Color(0xFF4CAF50)
-                                    ms < 350 -> Color(0xFFFF9800)
-                                    else -> Color(0xFFE53935)
-                                },
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 8.dp)
-                            )
+                            val pingColor = when {
+                                ms <= 0 -> Color(0xFFEF5350)
+                                ms < 150 -> Color(0xFF34D399)
+                                ms < 350 -> Color(0xFFFBBF24)
+                                else -> Color(0xFFF87171)
+                            }
+                            Surface(
+                                color = pingColor.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.padding(horizontal = 6.dp)
+                            ) {
+                                Text(
+                                    text = if (ms > 0) "$ms ms" else "Таймаут",
+                                    color = pingColor,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
                         }
-                        if (isSel) Icon(Icons.Default.CheckCircle, contentDescription = null, tint = accent)
-                        IconButton(onClick = { onDeleteServer(srv) }) {
-                            Icon(Icons.Default.Close, contentDescription = "Удалить", tint = Color.Gray, modifier = Modifier.size(18.dp))
+                        if (isSel) Icon(Icons.Default.CheckCircle, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
+                        IconButton(onClick = { onDeleteServer(srv) }, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Default.Close, contentDescription = "Удалить", tint = Color(0xFF9AA0B2), modifier = Modifier.size(18.dp))
                         }
                     }
                 }

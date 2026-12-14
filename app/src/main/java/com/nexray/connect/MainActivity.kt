@@ -33,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import libv2ray.Libv2ray
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
@@ -82,10 +83,18 @@ fun NexRayMainApp() {
     var elapsedSec by remember { mutableLongStateOf(0L) }
     var rxBytes by remember { mutableLongStateOf(0L) }
     var txBytes by remember { mutableLongStateOf(0L) }
-        fun pingAll() {
-        servers.forEach { srv ->
+
+    fun pingAll() {
+        val currentList = servers
+        currentList.forEach { srv ->
             scope.launch(Dispatchers.IO) {
-                val ms = NexRayStore.measurePing(srv.rawUrl)
+                var ms = NexRayStore.measurePing(srv.rawUrl)
+                // Если TCP-пинг не прошел и это JSON-профиль (например, Hysteria2 по UDP) — меряем через ядро Xray
+                if (ms <= 0 && srv.rawUrl.trim().startsWith("{")) {
+                    ms = runCatching {
+                        Libv2ray.measureOutboundDelay(srv.rawUrl.trim(), "https://cloudflare.com").toInt()
+                    }.getOrDefault(-1)
+                }
                 withContext(Dispatchers.Main) {
                     servers = servers.map { if (it.id == srv.id) it.copy(pingMs = ms) else it }
                 }
@@ -125,14 +134,20 @@ fun NexRayMainApp() {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return
         if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+            if (isLoading) return
             isLoading = true
             scope.launch(Dispatchers.IO) {
                 runCatching { NexRayStore.fetchSubscription(ctx, trimmed) }.onSuccess { (info, items) ->
                     withContext(Dispatchers.Main) {
                         isLoading = false
-                        subs = subs.filterNot { it.url == trimmed } + info
+                        val cleanUrl = trimmed.trimEnd('/')
+                        subs = subs.filterNot { it.url.trimEnd('/') == cleanUrl } + info
                         NexRayStore.saveSubs(ctx, subs)
-                        servers = servers.filterNot { it.isFromSub && it.subUrl == trimmed } + items
+                        // Удаляем старые серверы этой подписки и возможные дубли
+                        val withoutOldSub = servers.filterNot { it.isFromSub && it.subUrl.trimEnd('/') == cleanUrl }
+                        val existingRawUrls = withoutOldSub.map { it.rawUrl.trim() }.toSet()
+                        val uniqueNewItems = items.filterNot { it.rawUrl.trim() in existingRawUrls }
+                        servers = withoutOldSub + uniqueNewItems
                         if (selected == null || servers.none { it.id == selected?.id }) {
                             selected = servers.firstOrNull()
                             selected?.let { NexRayStore.setSelectedId(ctx, it.id) }
@@ -144,7 +159,9 @@ fun NexRayMainApp() {
             }
         } else {
             val added = NexRayStore.parseLines(trimmed, isSub = false)
-            servers = servers + added
+            val existingRawUrls = servers.map { it.rawUrl.trim() }.toSet()
+            val uniqueAdded = added.filterNot { it.rawUrl.trim() in existingRawUrls }
+            servers = servers + uniqueAdded
             if (selected == null) {
                 selected = servers.firstOrNull()
                 selected?.let { NexRayStore.setSelectedId(ctx, it.id) }
@@ -222,7 +239,7 @@ fun NexRayMainApp() {
                 onShowAddDialog = { showAddDialog = true },
                 onPasteClipboard = { clipboard.getText()?.text?.let { importText(it) } }
             )
-                        2 -> SettingsTabScreen(
+            2 -> SettingsTabScreen(
                 accent = accent,
                 themeKey = themeKey,
                 onThemeChange = { themeKey = it; NexRayStore.setStr(ctx, "theme_key", it) },

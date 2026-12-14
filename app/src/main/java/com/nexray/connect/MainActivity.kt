@@ -22,6 +22,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -33,15 +34,26 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import libv2ray.Libv2ray
 import java.util.Locale
+
+private val BgGray = Color(0xFF181A20)
+private val SurfaceGray = Color(0xFF22252E)
+private val NavGray = Color(0xFF282C37)
+private val TextPrimary = Color(0xFFF1F3F9)
+private val TextSecondary = Color(0xFF9AA0B2)
+private val StrokeLight = Color.White.copy(alpha = 0.08f)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
-                Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF0A0D14)) {
+            MaterialTheme(
+                colorScheme = darkColorScheme(
+                    background = BgGray,
+                    surface = SurfaceGray
+                )
+            ) {
+                Surface(modifier = Modifier.fillMaxSize(), color = BgGray) {
                     NexRayMainApp()
                 }
             }
@@ -59,8 +71,8 @@ fun NexRayMainApp() {
     var themeKey by remember { mutableStateOf(NexRayStore.getStr(ctx, "theme_key", "blue")) }
     val accent = when (themeKey) {
         "emerald" -> Color(0xFF10B981)
-        "violet" -> Color(0xFF7C4DFF)
-        else -> Color(0xFF2196F3)
+        "violet" -> Color(0xFF8B5CF6)
+        else -> Color(0xFF3B82F6)
     }
 
     var servers by remember { mutableStateOf(NexRayStore.loadServers(ctx)) }
@@ -83,13 +95,12 @@ fun NexRayMainApp() {
     var elapsedSec by remember { mutableLongStateOf(0L) }
     var rxBytes by remember { mutableLongStateOf(0L) }
     var txBytes by remember { mutableLongStateOf(0L) }
-    
+
     fun pingAll() {
         val currentList = servers
         currentList.forEach { srv ->
             scope.launch(Dispatchers.IO) {
                 var ms = NexRayStore.measurePing(srv.rawUrl)
-                // Если TCP-пинг не прошел и это JSON-профиль (Hysteria2 по UDP и др.) — меряем через ядро Xray
                 if (ms <= 0 && srv.rawUrl.trim().startsWith("{")) {
                     ms = runCatching {
                         go.Seq.setContext(ctx.applicationContext)
@@ -148,7 +159,6 @@ fun NexRayMainApp() {
                         val cleanUrl = trimmed.trimEnd('/')
                         subs = subs.filterNot { it.url.trimEnd('/') == cleanUrl } + info
                         NexRayStore.saveSubs(ctx, subs)
-                        // Удаляем старые серверы этой подписки и возможные дубли
                         val withoutOldSub = servers.filterNot { it.isFromSub && it.subUrl.trimEnd('/') == cleanUrl }
                         val existingRawUrls = withoutOldSub.map { it.rawUrl.trim() }.toSet()
                         val uniqueNewItems = items.filterNot { it.rawUrl.trim() in existingRawUrls }
@@ -199,7 +209,7 @@ fun NexRayMainApp() {
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF0A0D14))) {
+    Box(modifier = Modifier.fillMaxSize().background(BgGray)) {
         when (currentTab) {
             0 -> {
                 val activeSubTitle = subs.find { it.url == selected?.subUrl }?.title
@@ -265,12 +275,13 @@ fun NexRayMainApp() {
             )
         }
         Surface(
-            color = Color(0xFF141923),
-            shape = RoundedCornerShape(28.dp),
-            shadowElevation = 8.dp,
+            color = NavGray,
+            shape = RoundedCornerShape(30.dp),
+            shadowElevation = 10.dp,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(horizontal = 24.dp, vertical = 14.dp)
+                .border(1.dp, StrokeLight, RoundedCornerShape(30.dp))
                 .fillMaxWidth()
         ) {
             Row(modifier = Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -286,12 +297,12 @@ fun NexRayMainApp() {
                         horizontalArrangement = Arrangement.Center,
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(if (active) accent.copy(alpha = 0.2f) else Color.Transparent)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(if (active) accent.copy(alpha = 0.22f) else Color.Transparent)
                             .clickable { currentTab = idx }
-                            .padding(vertical = 10.dp)
+                            .padding(vertical = 11.dp)
                     ) {
-                        Icon(icon, contentDescription = label, tint = if (active) accent else Color.Gray, modifier = Modifier.size(20.dp))
+                        Icon(icon, contentDescription = label, tint = if (active) accent else TextSecondary, modifier = Modifier.size(20.dp))
                         if (active) {
                             Spacer(Modifier.width(6.dp))
                             Text(label, color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -304,22 +315,26 @@ fun NexRayMainApp() {
 
     if (showAddDialog) {
         AlertDialog(
+            containerColor = SurfaceGray,
             onDismissRequest = { showAddDialog = false },
-            title = { Text("Добавить конфигурацию") },
+            title = { Text("Добавить конфигурацию", color = TextPrimary) },
             text = {
                 OutlinedTextField(
                     value = dialogInput,
                     onValueChange = { dialogInput = it },
-                    placeholder = { Text("https://... или vless://...") },
+                    placeholder = { Text("https://... или vless://...", color = TextSecondary) },
                     singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
             },
             confirmButton = {
-                TextButton(onClick = { importText(dialogInput); dialogInput = ""; showAddDialog = false }) { Text("Добавить") }
+                TextButton(onClick = { importText(dialogInput); dialogInput = ""; showAddDialog = false }) {
+                    Text("Добавить", color = accent, fontWeight = FontWeight.Bold)
+                }
             },
             dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) { Text("Отмена") }
+                TextButton(onClick = { showAddDialog = false }) { Text("Отмена", color = TextSecondary) }
             }
         )
     }
@@ -339,17 +354,37 @@ fun HomeTabScreen(
     onShowAdd: () -> Unit,
     onPaste: () -> Unit
 ) {
+    val activeColor = if (isConnected) Color(0xFF10B981) else accent
+
     Column(
         modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Shield, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(accent.copy(alpha = 0.16f))
+            ) {
+                Icon(Icons.Default.Shield, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            Text("NexRay", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
             Spacer(Modifier.width(8.dp))
-            Text("NexRay", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Spacer(Modifier.width(6.dp))
-            Text("v1.0.0", fontSize = 12.sp, color = Color.Gray)
+            Surface(
+                color = SurfaceGray,
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(
+                    "v1.0.0",
+                    fontSize = 11.sp,
+                    color = TextSecondary,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                )
+            }
             Spacer(Modifier.weight(1f))
             if (isLoading) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = accent)
         }
@@ -359,100 +394,178 @@ fun HomeTabScreen(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(148.dp)
-                .clip(CircleShape)
-                .background(if (isConnected) Color(0xFF10B981).copy(alpha = 0.14f) else accent.copy(alpha = 0.14f))
-                .border(4.dp, if (isConnected) Color(0xFF10B981) else accent, CircleShape)
-                .clickable { onTogglePower() }
+                .size(204.dp)
+                .background(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            activeColor.copy(alpha = if (isConnected) 0.28f else 0.18f),
+                            Color.Transparent
+                        )
+                    ),
+                    shape = CircleShape
+                )
         ) {
-            Icon(
-                Icons.Default.PowerSettingsNew,
-                contentDescription = "Power",
-                tint = if (isConnected) Color(0xFF10B981) else accent,
-                modifier = Modifier.size(56.dp)
-            )
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(148.dp)
+                    .clip(CircleShape)
+                    .background(SurfaceGray)
+                    .border(3.dp, activeColor, CircleShape)
+                    .clickable { onTogglePower() }
+            ) {
+                Icon(
+                    Icons.Default.PowerSettingsNew,
+                    contentDescription = "Power",
+                    tint = activeColor,
+                    modifier = Modifier.size(56.dp)
+                )
+            }
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
         Text(
-            text = if (isConnected) "Подключено" else "Нажмите для подключения",
-            color = if (isConnected) Color(0xFF10B981) else Color.Gray,
+            text = if (isConnected) "Защищено • Туннель активен" else "Нажмите для подключения",
+            color = if (isConnected) Color(0xFF34D399) else TextSecondary,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 16.sp
+            fontSize = 15.sp
         )
 
         if (isConnected) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(14.dp))
             val timeStr = String.format(Locale.US, "%02d:%02d:%02d", elapsedSec / 3600, (elapsedSec % 3600) / 60, elapsedSec % 60)
-            Text(
-                text = "$timeStr  •  ↓ ${NexRayStore.formatBytes(rxBytes)}  ↑ ${NexRayStore.formatBytes(txBytes)}",
-                color = accent,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Surface(
+                    color = SurfaceGray,
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.weight(1f).border(1.dp, StrokeLight, RoundedCornerShape(18.dp))
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp)
+                    ) {
+                        Text("ВРЕМЯ СЕССИИ", fontSize = 10.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(3.dp))
+                        Text(timeStr, fontSize = 15.sp, color = TextPrimary, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Surface(
+                    color = SurfaceGray,
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.weight(1f).border(1.dp, StrokeLight, RoundedCornerShape(18.dp))
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp)
+                    ) {
+                        Text("ТРАФИК ↓ / ↑", fontSize = 10.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            "${NexRayStore.formatBytes(rxBytes)} / ${NexRayStore.formatBytes(txBytes)}",
+                            fontSize = 13.sp,
+                            color = activeColor,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
         }
 
         Spacer(Modifier.weight(1f))
 
         Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF141923)),
-            shape = RoundedCornerShape(18.dp),
-            modifier = Modifier.fillMaxWidth().clickable { onOpenServers() }
+            colors = CardDefaults.cardColors(containerColor = SurfaceGray),
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, StrokeLight, RoundedCornerShape(22.dp))
+                .clickable { onOpenServers() }
         ) {
             Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha = 0.16f))
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(accent.copy(alpha = 0.16f))
                 ) {
-                    Icon(Icons.Default.Public, contentDescription = null, tint = accent)
+                    Icon(Icons.Default.Public, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = selected?.name ?: "Сервер не выбран",
-                        color = Color.White,
+                        color = TextPrimary,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         text = subTitle.ifEmpty { "Нажмите, чтобы выбрать сервер" },
-                        color = Color.Gray,
+                        color = TextSecondary,
                         fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray)
+                selected?.pingMs?.let { ms ->
+                    if (ms > 0) {
+                        Surface(
+                            color = Color(0xFF10B981).copy(alpha = 0.16f),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.padding(end = 6.dp)
+                        ) {
+                            Text(
+                                text = "$ms ms",
+                                color = Color(0xFF34D399),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = TextSecondary)
             }
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             Button(
                 onClick = onShowAdd,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF141923)),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.weight(1f).height(48.dp)
+                colors = ButtonDefaults.buttonColors(containerColor = SurfaceGray),
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(50.dp)
+                    .border(1.dp, StrokeLight, RoundedCornerShape(18.dp))
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Добавить", color = Color.White, fontSize = 13.sp)
+                Text("Добавить", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
             Button(
                 onClick = onPaste,
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF141923)),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.weight(1f).height(48.dp)
+                colors = ButtonDefaults.buttonColors(containerColor = SurfaceGray),
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(50.dp)
+                    .border(1.dp, StrokeLight, RoundedCornerShape(18.dp))
             ) {
                 Icon(Icons.Default.ContentPaste, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Вставить", color = Color.White, fontSize = 13.sp)
+                Text("Вставить", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 
-        Spacer(Modifier.height(88.dp))
+        Spacer(Modifier.height(92.dp))
     }
 }

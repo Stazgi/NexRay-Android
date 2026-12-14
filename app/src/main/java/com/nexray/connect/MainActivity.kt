@@ -69,7 +69,7 @@ fun NexRayMainApp() {
 
     var currentTab by remember { mutableIntStateOf(0) }
     var themeKey by remember { mutableStateOf(NexRayStore.getStr(ctx, "theme_key", "blue")) }
-    val accent = when (themeKey) {
+        val accent = when (themeKey) {
         "emerald" -> Color(0xFF10B981)
         "violet" -> Color(0xFF8B5CF6)
         else -> Color(0xFF3B82F6)

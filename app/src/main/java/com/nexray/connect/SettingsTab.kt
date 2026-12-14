@@ -111,7 +111,7 @@ fun SettingsTabScreen(
                     Spacer(Modifier.width(12.dp))
                     Text("Акцентный цвет", color = SettingsTextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf(
                         Triple("blue", "Сапфир", Color(0xFF3B82F6)),
                         Triple("emerald", "Изумруд", Color(0xFF10B981)),
@@ -128,15 +128,13 @@ fun SettingsTabScreen(
                                 containerColor = SettingsInnerGray,
                                 labelColor = SettingsTextSecondary
                             ),
-                            label = { Text(label, fontSize = 11.sp, maxLines = 1) },
-                            leadingIcon = { Box(Modifier.size(9.dp).clip(CircleShape).background(col)) },
+                            label = { Text(label, fontSize = 10.sp, maxLines = 1, softWrap = false) },
+                            leadingIcon = { Box(Modifier.size(8.dp).clip(CircleShape).background(col)) },
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
-            }
-        }
-
+                                
         SectionLabel("СОЕДИНЕНИЕ И ШТОРКА")
         Card(
             colors = CardDefaults.cardColors(containerColor = SettingsCardGray),

@@ -83,16 +83,21 @@ fun NexRayMainApp() {
     var elapsedSec by remember { mutableLongStateOf(0L) }
     var rxBytes by remember { mutableLongStateOf(0L) }
     var txBytes by remember { mutableLongStateOf(0L) }
-
+    
     fun pingAll() {
         val currentList = servers
         currentList.forEach { srv ->
             scope.launch(Dispatchers.IO) {
                 var ms = NexRayStore.measurePing(srv.rawUrl)
-                // Если TCP-пинг не прошел и это JSON-профиль (например, Hysteria2 по UDP) — меряем через ядро Xray
+                // Если TCP-пинг не прошел и это JSON-профиль (Hysteria2 по UDP и др.) — меряем через ядро Xray
                 if (ms <= 0 && srv.rawUrl.trim().startsWith("{")) {
                     ms = runCatching {
-                        Libv2ray.measureOutboundDelay(srv.rawUrl.trim(), "https://cloudflare.com").toInt()
+                        go.Seq.setContext(ctx.applicationContext)
+                        libv2ray.Libv2ray.initCoreEnv(ctx.filesDir.absolutePath, "")
+                        val cleanJson = org.json.JSONObject(srv.rawUrl.trim()).apply {
+                            remove("remarks")
+                        }.toString()
+                        libv2ray.Libv2ray.measureOutboundDelay(cleanJson, "https://cloudflare.com").toInt()
                     }.getOrDefault(-1)
                 }
                 withContext(Dispatchers.Main) {

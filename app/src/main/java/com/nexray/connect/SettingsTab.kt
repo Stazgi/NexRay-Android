@@ -134,7 +134,9 @@ fun SettingsTabScreen(
                         )
                     }
                 }
-                                
+            }
+        }
+        
         SectionLabel("СОЕДИНЕНИЕ И ШТОРКА")
         Card(
             colors = CardDefaults.cardColors(containerColor = SettingsCardGray),

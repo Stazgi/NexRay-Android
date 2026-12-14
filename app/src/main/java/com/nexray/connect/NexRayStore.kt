@@ -6,9 +6,10 @@ import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
+import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.net.URI
 import java.net.URL
 import java.net.URLDecoder
 import java.security.MessageDigest
@@ -51,7 +52,8 @@ object NexRayStore {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString("servers", arr.toString()).apply()
     }
-        fun loadServers(ctx: Context): List<ServerItem> {
+
+    fun loadServers(ctx: Context): List<ServerItem> {
         val str = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("servers", null) ?: return emptyList()
         val arr = JSONArray(str)
         val res = mutableListOf<ServerItem>()
@@ -127,7 +129,8 @@ object NexRayStore {
             )
         } else emptyList()
     }
-        fun getSelectedId(ctx: Context): String =
+
+    fun getSelectedId(ctx: Context): String =
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("selected_id", "") ?: ""
 
     fun setSelectedId(ctx: Context, id: String) {
@@ -244,7 +247,8 @@ object NexRayStore {
         )
         return Pair(info, parseLines(decoded, isSub = true, subUrl = urlStr))
     }
-        fun parseLines(text: String, isSub: Boolean, subUrl: String = ""): List<ServerItem> {
+
+    fun parseLines(text: String, isSub: Boolean, subUrl: String = ""): List<ServerItem> {
         val trimmed = text.trim()
 
         if (trimmed.startsWith("{")) {
@@ -278,25 +282,47 @@ object NexRayStore {
                 ServerItem(name = name, rawUrl = link, isFromSub = isSub, subUrl = subUrl)
             }
     }
-
-    fun measurePing(rawUrl: String): Int {
+        fun measurePing(rawUrl: String): Int {
         return try {
             val trimmed = rawUrl.trim()
             val (host, port) = if (trimmed.startsWith("{")) {
                 extractHostPortFromJson(trimmed) ?: return -1
             } else {
-                val uri = URI(trimmed)
-                val h = uri.host ?: return -1
-                val p = if (uri.port != -1) uri.port else 443
-                Pair(h, p)
+                extractHostPortFromUrl(trimmed) ?: return -1
             }
+
+            val addresses = InetAddress.getAllByName(host)
+            val targetAddress = addresses.firstOrNull { it is Inet4Address }
+                ?: addresses.firstOrNull()
+                ?: return -1
+
             val start = System.currentTimeMillis()
             Socket().use { socket ->
-                socket.connect(InetSocketAddress(host, port), 3000)
+                socket.connect(InetSocketAddress(targetAddress, port), 4500)
             }
             maxOf(1, (System.currentTimeMillis() - start).toInt())
         } catch (_: Exception) {
             -1
+        }
+    }
+
+    private fun extractHostPortFromUrl(url: String): Pair<String, Int>? {
+        return try {
+            val withoutScheme = url.substringAfter("://")
+            val withoutFragment = withoutScheme.substringBefore("#")
+            val hostPortPart = withoutFragment.substringAfter("@").substringBefore("?").substringBefore("/")
+
+            if (hostPortPart.startsWith("[")) {
+                val host = hostPortPart.substringAfter("[").substringBefore("]")
+                val portStr = hostPortPart.substringAfter("]:", "443")
+                Pair(host, portStr.toIntOrNull() ?: 443)
+            } else {
+                val host = hostPortPart.substringBefore(":")
+                val portStr = hostPortPart.substringAfter(":", "443")
+                if (host.isEmpty()) null else Pair(host, portStr.toIntOrNull() ?: 443)
+            }
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -306,13 +332,34 @@ object NexRayStore {
             val outbounds = root.optJSONArray("outbounds") ?: return null
             for (i in 0 until outbounds.length()) {
                 val out = outbounds.optJSONObject(i) ?: continue
+                val tag = out.optString("tag", "")
+                val protocol = out.optString("protocol", "")
+                if (protocol in listOf("freedom", "blackhole", "dns") || tag in listOf("direct", "block", "dns-out")) {
+                    continue
+                }
+
                 val settings = out.optJSONObject("settings") ?: continue
+
                 val vnext = settings.optJSONArray("vnext")
                 if (vnext != null && vnext.length() > 0) {
                     val server = vnext.getJSONObject(0)
                     val addr = server.optString("address", "")
                     val port = server.optInt("port", 443)
                     if (addr.isNotEmpty()) return Pair(addr, port)
+                }
+
+                val servers = settings.optJSONArray("servers")
+                if (servers != null && servers.length() > 0) {
+                    val server = servers.getJSONObject(0)
+                    val addr = server.optString("address", "")
+                    val port = server.optInt("port", 443)
+                    if (addr.isNotEmpty()) return Pair(addr, port)
+                }
+
+                val directAddr = settings.optString("address", "")
+                if (directAddr.isNotEmpty()) {
+                    val directPort = settings.optInt("port", 443)
+                    return Pair(directAddr, directPort)
                 }
             }
             null

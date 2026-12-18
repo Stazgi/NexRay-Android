@@ -450,7 +450,7 @@ fun HomeTabScreen(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 20.dp),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 124.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 136.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -473,23 +473,25 @@ fun HomeTabScreen(
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = accent)
                     Spacer(Modifier.width(8.dp))
                 }
-                Surface(
-                    color = palette.surface,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.border(1.dp, palette.stroke, RoundedCornerShape(12.dp))
-                ) {
-                    Row {
-                        IconButton(onClick = onShowAdd, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Default.Add, contentDescription = "Добавить", tint = accent, modifier = Modifier.size(18.dp))
-                        }
-                        IconButton(onClick = onPaste, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Default.ContentPaste, contentDescription = "Вставить", tint = accent, modifier = Modifier.size(17.dp))
+                if (displayedServers.isNotEmpty() || activeSub != null) {
+                    Surface(
+                        color = palette.surface,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.border(1.dp, palette.stroke, RoundedCornerShape(12.dp))
+                    ) {
+                        Row {
+                            IconButton(onClick = onShowAdd, modifier = Modifier.size(36.dp)) {
+                                Icon(Icons.Default.Add, contentDescription = "Добавить", tint = accent, modifier = Modifier.size(18.dp))
+                            }
+                            IconButton(onClick = onPaste, modifier = Modifier.size(36.dp)) {
+                                Icon(Icons.Default.ContentPaste, contentDescription = "Вставить", tint = accent, modifier = Modifier.size(17.dp))
+                            }
                         }
                     }
                 }
             }
         }
-
+        
         item {
             val timeStr = String.format(Locale.US, "%02d:%02d:%02d", elapsedSec / 3600, (elapsedSec % 3600) / 60, elapsedSec % 60)
             Row(
@@ -569,123 +571,176 @@ fun HomeTabScreen(
                 )
             }
          }
-                 item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "ТЕКУЩИЙ ПРОВАЙДЕР",
-                        color = palette.textSecondary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.8.sp,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = "Проверить",
-                        color = accent,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.clickable { onPingAll() }
-                    )
-                }
-
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = palette.surface),
-                    shape = RoundedCornerShape(20.dp),
+                 
+                item {
+            if (displayedServers.isEmpty() && activeSub == null) {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, palette.stroke, RoundedCornerShape(20.dp))
+                        .padding(top = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    Icon(
+                        Icons.Default.FolderOpen,
+                        contentDescription = null,
+                        tint = palette.textSecondary.copy(alpha = 0.5f),
+                        modifier = Modifier.size(44.dp)
+                    )
+                    Text(
+                        text = "Нет серверов",
+                        color = palette.textSecondary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = "Вставьте ссылку на подписку или конфигурацию сервера",
+                        color = palette.textSecondary,
+                        fontSize = 12.sp
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
+                        Button(
+                            onClick = onShowAdd,
+                            colors = ButtonDefaults.buttonColors(containerColor = accent.copy(alpha = if (palette.isDark) 0.22f else 0.12f)),
+                            shape = RoundedCornerShape(16.dp),
+                            elevation = ButtonDefaults.buttonElevation(0.dp),
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { providerExpanded = !providerExpanded },
-                            verticalAlignment = Alignment.CenterVertically
+                                .weight(1f)
+                                .height(48.dp)
                         ) {
-                            Icon(
-                                imageVector = if (providerExpanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight,
-                                contentDescription = null,
-                                tint = palette.textSecondary,
-                                modifier = Modifier.size(20.dp)
-                            )
+                            Icon(Icons.Default.Add, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = activeSub?.title?.ifEmpty { "Подписка" } ?: "Локальные серверы",
-                                color = palette.textPrimary,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 15.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            if (activeSub != null) {
-                                IconButton(
-                                    onClick = { onRefreshSub(activeSub) },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(Icons.Default.Refresh, contentDescription = "Обновить", tint = accent, modifier = Modifier.size(18.dp))
+                            Text("Добавить", color = accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Button(
+                            onClick = onPaste,
+                            colors = ButtonDefaults.buttonColors(containerColor = palette.surface),
+                            shape = RoundedCornerShape(16.dp),
+                            elevation = ButtonDefaults.buttonElevation(0.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .border(1.dp, palette.stroke, RoundedCornerShape(16.dp))
+                        ) {
+                            Icon(Icons.Default.ContentPaste, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Вставить", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                }
+            } else {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "ТЕКУЩИЙ ПРОВАЙДЕР",
+                            color = palette.textSecondary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.8.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "Проверить",
+                            color = accent,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.clickable { onPingAll() }
+                        )
+                    }
+
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = palette.surface),
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, palette.stroke, RoundedCornerShape(20.dp))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { providerExpanded = !providerExpanded },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = if (providerExpanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight,
+                                    contentDescription = null,
+                                    tint = palette.textSecondary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = activeSub?.title?.ifEmpty { "Подписка" } ?: "Мои серверы",
+                                    color = palette.textPrimary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 15.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (activeSub != null) {
+                                    IconButton(
+                                        onClick = { onRefreshSub(activeSub) },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(Icons.Default.Refresh, contentDescription = "Обновить", tint = accent, modifier = Modifier.size(18.dp))
+                                    }
                                 }
                             }
-                        }
 
-                        if (providerExpanded) {
-                            if (activeSub != null && activeSub.totalBytes > 0L) {
-                                val progress = (activeSub.usedBytes.toFloat() / activeSub.totalBytes.toFloat()).coerceIn(0f, 1f)
-                                Row(modifier = Modifier.fillMaxWidth()) {
-                                    val daysLeft = if (activeSub.expireSec > 0L) {
-                                        val diff = (activeSub.expireSec - System.currentTimeMillis() / 1000L) / 86400L
-                                        if (diff > 0) "Осталось $diff дн." else "Срок истёк"
-                                    } else "Безлимит"
-                                    Text(daysLeft, color = palette.textSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                                    Text(
-                                        "${NexRayStore.formatBytes(activeSub.usedBytes)} / ${NexRayStore.formatBytes(activeSub.totalBytes)}",
-                                        color = palette.textSecondary,
-                                        fontSize = 12.sp
+                            if (providerExpanded) {
+                                if (activeSub != null && activeSub.totalBytes > 0L) {
+                                    val progress = (activeSub.usedBytes.toFloat() / activeSub.totalBytes.toFloat()).coerceIn(0f, 1f)
+                                    Row(modifier = Modifier.fillMaxWidth()) {
+                                        val daysLeft = if (activeSub.expireSec > 0L) {
+                                            val diff = (activeSub.expireSec - System.currentTimeMillis() / 1000L) / 86400L
+                                            if (diff > 0) "Осталось $diff дн." else "Срок истёк"
+                                        } else "Безлимит"
+                                        Text(daysLeft, color = palette.textSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                        Text(
+                                            "${NexRayStore.formatBytes(activeSub.usedBytes)} / ${NexRayStore.formatBytes(activeSub.totalBytes)}",
+                                            color = palette.textSecondary,
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                    LinearProgressIndicator(
+                                        progress = { progress },
+                                        color = accent,
+                                        trackColor = palette.stroke,
+                                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(6.dp))
                                     )
                                 }
-                                LinearProgressIndicator(
-                                    progress = { progress },
-                                    color = accent,
-                                    trackColor = palette.stroke,
-                                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(6.dp))
-                                )
-                            }
 
-                            if (activeSub != null && activeSub.announce.isNotEmpty()) {
-                                Text(activeSub.announce, color = palette.textSecondary, fontSize = 12.sp)
-                            }
-
-                            if (activeSub != null && activeSub.supportUrl.isNotEmpty()) {
-                                FilledTonalButton(
-                                    onClick = {
-                                        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(activeSub.supportUrl))) }
-                                    },
-                                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = palette.bg),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                    shape = RoundedCornerShape(10.dp),
-                                    modifier = Modifier.height(32.dp)
-                                ) {
-                                    Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Поддержка", color = palette.textPrimary, fontSize = 12.sp)
+                                if (activeSub != null && activeSub.announce.isNotEmpty()) {
+                                    Text(activeSub.announce, color = palette.textSecondary, fontSize = 12.sp)
                                 }
-                            }
-                                                        if (displayedServers.isEmpty()) {
-                                Text(
-                                    text = "Нет серверов. Нажмите + или Вставить сверху.",
-                                    color = palette.textSecondary,
-                                    fontSize = 13.sp,
-                                    modifier = Modifier.padding(vertical = 8.dp)
-                                )
-                            } else {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+
+                                if (activeSub != null && activeSub.supportUrl.isNotEmpty()) {
+                                    FilledTonalButton(
+                                        onClick = {
+                                            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(activeSub.supportUrl))) }
+                                        },
+                                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = palette.bg),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.height(32.dp)
+                                    ) {
+                                        Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Поддержка", color = palette.textPrimary, fontSize = 12.sp)
+                                    }
+                                }
+                                                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     displayedServers.forEach { srv ->
                                         val isSel = srv.id == selected?.id
                                         Row(

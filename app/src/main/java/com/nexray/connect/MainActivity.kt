@@ -101,7 +101,11 @@ class MainActivity : ComponentActivity() {
 }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NexRayMainApp(onThemeUpdated: (Boolean) -> Unit = {}) {
+fun NexRayMainApp(
+    deepLinkUri: Uri? = null,
+    onDeepLinkHandled: () -> Unit = {},
+    onThemeUpdated: (Boolean) -> Unit = {}
+) {
     val ctx = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()

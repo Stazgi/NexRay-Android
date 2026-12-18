@@ -60,7 +60,7 @@ fun SettingsTabScreen(
     val palette = LocalAppColors.current
     val hwid = remember { NexRayStore.getHwid(ctx) }
 
-    var openSection by remember { mutableStateOf("main") }
+    var openSection by remember { mutableStateOf("connect") }
 
     var appRouteMode by remember { mutableStateOf(NexRayStore.getStr(ctx, "app_route_mode", "all")) }
     var selectedApps by remember { mutableStateOf(NexRayStore.getSelectedApps(ctx)) }
@@ -107,7 +107,92 @@ fun SettingsTabScreen(
     var ipResult by remember { mutableStateOf("") }
     var checkingIp by remember { mutableStateOf(false) }
     var tileMsg by remember { mutableStateOf("") }
-            val appModeLabel = when (appRouteMode) {
+        Column(
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Spacer(Modifier.height(12.dp))
+        Text("Настройки", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = palette.surface),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier.border(1.dp, palette.stroke, RoundedCornerShape(18.dp))
+        ) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(if (themeMode == "light") Icons.Default.LightMode else Icons.Default.DarkMode, accent)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Тема оформления", color = palette.textPrimary, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf(
+                        Triple("light", "Светлая", Icons.Default.LightMode),
+                        Triple("dark", "Тёмная", Icons.Default.DarkMode)
+                    ).forEach { (mode, label, icon) ->
+                        val isSelected = themeMode == mode
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { onThemeModeChange(mode) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = accent.copy(alpha = if (palette.isDark) 0.20f else 0.12f),
+                                selectedLabelColor = palette.textPrimary,
+                                containerColor = palette.bg,
+                                labelColor = palette.textSecondary
+                            ),
+                            label = {
+                                Text(label, fontSize = 13.sp, fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal)
+                            },
+                            leadingIcon = {
+                                Icon(icon, contentDescription = null, tint = if (isSelected) accent else palette.textSecondary, modifier = Modifier.size(16.dp))
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+
+        ExpandableSettingsGroup(
+            icon = Icons.Default.SyncAlt,
+            accent = accent,
+            title = "Подключение",
+            subtitle = "Автоподключение, автозапуск, плитка в шторке",
+            expanded = openSection == "connect",
+            onToggle = { openSection = if (openSection == "connect") "" else "connect" }
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val sbm = ctx.getSystemService(StatusBarManager::class.java)
+                        sbm?.requestAddTileService(
+                            ComponentName(ctx, NexRayTileService::class.java),
+                            "NexRay",
+                            Icon.createWithResource(ctx, android.R.drawable.ic_lock_lock),
+                            ctx.mainExecutor
+                        ) { res -> tileMsg = if (res == 1 || res == 2) "Плитка добавлена" else "Откройте шторку и добавьте NexRay" }
+                    } else {
+                        tileMsg = "Опустите верхнюю шторку телефона и добавьте плитку NexRay"
+                    }
+                },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Добавить NexRay в шторку", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text(tileMsg.ifEmpty { "Быстрое включение без открытия приложения" }, color = if (tileMsg.isNotEmpty()) accent else palette.textSecondary, fontSize = 12.sp)
+                }
+                Icon(Icons.Default.AddCircleOutline, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+            }
+            HorizontalDivider(color = palette.stroke)
+            SimpleSwitchRow("Автоподключение", "Подключаться при запуске приложения", autoConnect, accent, onAutoConnectChange)
+            HorizontalDivider(color = palette.stroke)
+            SimpleSwitchRow("Автозапуск при загрузке", "Подключаться после включения устройства", autoBoot, accent) {
+                autoBoot = it; NexRayStore.setBool(ctx, "auto_boot", it)
+            }
+            HorizontalDivider(color = palette.stroke)
+            SimpleSwitchRow("Автообновление подписки", "Обновлять серверы при открытии NexRay", autoUpdateSub, accent, onAutoUpdateChange)
+        }
+                val appModeLabel = when (appRouteMode) {
             "include" -> "Только выбранные (${selectedApps.size})"
             "exclude" -> "Кроме выбранных (${selectedApps.size})"
             else -> "Все приложения"
@@ -115,8 +200,8 @@ fun SettingsTabScreen(
         ExpandableSettingsGroup(
             icon = Icons.Default.AltRoute,
             accent = accent,
-            title = "Маршрутизация и правила",
-            subtitle = "$appModeLabel • Правил сайтов: ${customRules.size}",
+            title = "Маршрутизация",
+            subtitle = "$appModeLabel • Своих правил: ${customRules.size}",
             expanded = openSection == "routing",
             onToggle = { openSection = if (openSection == "routing") "" else "routing" }
         ) {
@@ -203,8 +288,8 @@ fun SettingsTabScreen(
                     }
                 }
             }
-        
-            val protoSummary = when (pingProtocol) {
+        }
+                val protoSummary = when (pingProtocol) {
             "tcp" -> "TCP Connect"
             "icmp" -> "ICMP Ping"
             else -> "Xray HTTP GET"
@@ -212,7 +297,7 @@ fun SettingsTabScreen(
         ExpandableSettingsGroup(
             icon = Icons.Default.Speed,
             accent = accent,
-            title = "Настройки пинга",
+            title = "Пинг",
             subtitle = "$protoSummary • Таймаут ${pingTimeout} сек",
             expanded = openSection == "ping",
             onToggle = { openSection = if (openSection == "ping") "" else "ping" }
@@ -316,6 +401,7 @@ fun SettingsTabScreen(
                 }
             }
         }
+
                 ExpandableSettingsGroup(
             icon = Icons.Default.Tune,
             accent = accent,
@@ -466,8 +552,7 @@ fun SettingsTabScreen(
                 }
             }
         }
-
-                val dnsSubtitle = when (dnsMode) {
+                 val dnsSubtitle = when (dnsMode) {
             "cf_google" -> "Cloudflare + Google"
             "google" -> "Google DNS"
             "quad9" -> "Quad9"
@@ -574,37 +659,15 @@ fun SettingsTabScreen(
                 }
             }
         }
+
             ExpandableSettingsGroup(
             icon = Icons.Default.Info,
             accent = accent,
-            title = "Диагностика и устройство",
-            subtitle = "Проверка IP, HWID, Telegram-сообщество",
+            title = "Устройство и сообщество",
+            subtitle = "HWID, Telegram-группа, Политика конфиденциальности",
             expanded = openSection == "diag",
             onToggle = { openSection = if (openSection == "diag") "" else "diag" }
         ) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Проверить текущий IP", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    Text(
-                        text = if (ipResult.isNotEmpty()) ipResult else "Нажмите для проверки через HTTPS",
-                        color = if (ipResult.isNotEmpty()) Color(0xFF10B981) else palette.textSecondary,
-                        fontSize = 12.sp
-                    )
-                }
-                Button(
-                    onClick = {
-                        checkingIp = true
-                        scope.launch(Dispatchers.IO) {
-                            val res = NexRayStore.checkExternalIp()
-                            withContext(Dispatchers.Main) { ipResult = res; checkingIp = false }
-                        }
-                    },
-                    enabled = !checkingIp,
-                    colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = palette.bg),
-                    shape = RoundedCornerShape(12.dp)
-                ) { Text(if (checkingIp) "..." else "Узнать", fontWeight = FontWeight.Medium) }
-            }
-            HorizontalDivider(color = palette.stroke)
             Row(
                 modifier = Modifier.fillMaxWidth().clickable { clipboard.setText(AnnotatedString(hwid)) },
                 verticalAlignment = Alignment.CenterVertically
@@ -618,24 +681,53 @@ fun SettingsTabScreen(
             HorizontalDivider(color = palette.stroke)
             Row(
                 modifier = Modifier.fillMaxWidth().clickable {
-                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me"))) }
+                    runCatching {
+                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me")))
+                    }
                 },
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Сообщество NexRay", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                    Text("Новости, обновления и обсуждение в Telegram", color = palette.textSecondary, fontSize = 12.sp)
+                    Text("Telegram-группа", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text("Новости, обновления и поддержка пользователей", color = palette.textSecondary, fontSize = 12.sp)
+                }
+                Icon(Icons.Default.OpenInNew, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(18.dp))
+            }
+            HorizontalDivider(color = palette.stroke)
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable {
+                    runCatching {
+                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com")))
+                    }
+                },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Политика конфиденциальности", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text("Правила обработки данных (Google Play)", color = palette.textSecondary, fontSize = 12.sp)
                 }
                 Icon(Icons.Default.OpenInNew, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(18.dp))
             }
         }
 
-        TextButton(onClick = onClearAll, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.DeleteForever, contentDescription = null, tint = Color(0xFFEF5350), modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Сбросить все серверы и подписки", color = Color(0xFFEF5350), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(6.dp))
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = "NexRay • Версия 1.0.0",
+                color = palette.textSecondary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                text = "Ядро Xray-core",
+                color = palette.textSecondary.copy(alpha = 0.75f),
+                fontSize = 11.sp
+            )
         }
-        Text("NexRay v1.0.0  •  Ядро Xray-core", color = palette.textSecondary, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
         Spacer(Modifier.height(136.dp))
     }
 
@@ -715,8 +807,7 @@ fun SettingsTabScreen(
             }
         )
     }
-        
-if (showAppsDialog) {
+        if (showAppsDialog) {
         var appSearch by remember { mutableStateOf("") }
         var showSystem by remember { mutableStateOf(false) }
         val installedApps = remember(showSystem) {

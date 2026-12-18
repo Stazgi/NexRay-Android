@@ -357,7 +357,8 @@ fun NexRayMainApp(onThemeUpdated: (Boolean) -> Unit = {}) {
                         onPingAll = { pingAll() },
                         onSortByPing = { servers = servers.sortedBy { if ((it.pingMs ?: -1) <= 0) 99999 else it.pingMs } },
                         onShowAddDialog = { showAddDialog = true },
-                        onPasteClipboard = { clipboard.getText()?.text?.let { importText(it) } }
+                        onPasteClipboard = { clipboard.getText()?.text?.let { importText(it) } },
+                        onScanQr = { startQrScan(fillDialogOnly = false) }
                     )
                     2 -> SettingsTabScreen(
                         accent = accent,
@@ -418,7 +419,7 @@ fun NexRayMainApp(onThemeUpdated: (Boolean) -> Unit = {}) {
                         }
                     }
                 }
-                                if (showAddDialog) {
+                    if (showAddDialog) {
                     ModalBottomSheet(
                         onDismissRequest = { showAddDialog = false },
                         containerColor = palette.surface,
@@ -774,7 +775,7 @@ fun HomeTabScreen(
                     }
                 }
             } else {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically

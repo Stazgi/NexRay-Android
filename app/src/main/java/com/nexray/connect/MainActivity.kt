@@ -1,7 +1,10 @@
 package com.nexray.connect
 
 import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color as AndroidColor
 import android.net.TrafficStats
 import android.net.Uri
@@ -36,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
@@ -155,6 +159,7 @@ fun NexRayMainApp(
     var subs by remember { mutableStateOf(NexRayStore.loadSubs(ctx)) }
     var isConnected by remember { mutableStateOf(NexRayVpnService.isRunning) }
     var isLoading by remember { mutableStateOf(false) }
+    var pendingSubscriptionImports by remember { mutableStateOf(emptyList<String>()) }
     var showAddDialog by remember { mutableStateOf(false) }
     var dialogInput by remember { mutableStateOf("") }
 
@@ -180,8 +185,8 @@ fun NexRayMainApp(
         }
     }
         
-        fun launchVpnService() {
-        val srv = selected ?: return
+        fun launchVpnService(server: ServerItem? = selected) {
+        val srv = server ?: return
         val intent = Intent(ctx, NexRayVpnService::class.java).apply {
             action = NexRayVpnService.ACTION_START
             putExtra("vless_url", srv.rawUrl)
@@ -190,7 +195,6 @@ fun NexRayMainApp(
             putExtra("dns_mode", dnsMode)
         }
         ctx.startForegroundService(intent)
-        isConnected = true
     }
 
     val vpnLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
@@ -212,7 +216,12 @@ fun NexRayMainApp(
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return
         if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-            if (isLoading) return
+            if (isLoading) {
+                if (trimmed !in pendingSubscriptionImports) {
+                    pendingSubscriptionImports = pendingSubscriptionImports + trimmed
+                }
+                return
+            }
             isLoading = true
             scope.launch(Dispatchers.IO) {
                 runCatching { NexRayStore.fetchSubscription(ctx, trimmed) }.onSuccess { (info, items) ->
@@ -233,6 +242,13 @@ fun NexRayMainApp(
                         pingAll()
                     }
                 }.onFailure { withContext(Dispatchers.Main) { isLoading = false } }
+                withContext(Dispatchers.Main) {
+                    val nextUrl = pendingSubscriptionImports.firstOrNull()
+                    if (nextUrl != null) {
+                        pendingSubscriptionImports = pendingSubscriptionImports.drop(1)
+                        importText(nextUrl)
+                    }
+                }
             }
         } else {
             val added = NexRayStore.parseLines(trimmed, isSub = false)
@@ -289,6 +305,28 @@ fun NexRayMainApp(
         if (autoConnect && !isConnected && selected != null && VpnService.prepare(ctx) == null) launchVpnService()
     }
 
+    DisposableEffect(ctx) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action != NexRayVpnService.ACTION_STATE_CHANGED) return
+                isConnected = intent.getBooleanExtra(NexRayVpnService.EXTRA_IS_RUNNING, false)
+                intent.getStringExtra(NexRayVpnService.EXTRA_ERROR)?.let { error ->
+                    if (error.isNotBlank()) {
+                        android.widget.Toast.makeText(ctx, error, android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+        ContextCompat.registerReceiver(
+            ctx,
+            receiver,
+            IntentFilter(NexRayVpnService.ACTION_STATE_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        isConnected = NexRayVpnService.isRunning
+        onDispose { ctx.unregisterReceiver(receiver) }
+    }
+
     LaunchedEffect(isConnected) {
         if (isConnected) {
             val startRx = TrafficStats.getTotalRxBytes()
@@ -318,7 +356,7 @@ fun NexRayMainApp(
             }
             uri.scheme.equals("nexray", ignoreCase = true) -> {
                 val host = uri.host?.lowercase().orEmpty()
-                val path = uri.path.orEmpty().removePrefix("/")
+
                 when (host) {
                     "connect", "open" -> {
                         currentTab = 0
@@ -335,15 +373,18 @@ fun NexRayMainApp(
                         if (targetUrl.isNotEmpty()) importText(targetUrl)
                     }
                     "import" -> {
-                        val b64 = path.ifEmpty { full.substringAfter("nexray://import/", "") }
+                        val b64 = uri.encodedPath.orEmpty().removePrefix("/").ifEmpty {
+                            full.substringAfter("nexray://import/", "")
+                        }
                         val decoded = runCatching {
                             String(android.util.Base64.decode(b64, android.util.Base64.URL_SAFE or android.util.Base64.DEFAULT), Charsets.UTF_8)
                         }.getOrDefault(b64)
                         if (decoded.isNotBlank()) importText(decoded)
                     }
                     "routing" -> {
-                        val subAction = path.substringBefore("/")
-                        val b64 = path.substringAfter("/", "")
+                        val routingPath = uri.encodedPath.orEmpty().removePrefix("/")
+                        val subAction = routingPath.substringBefore("/")
+                        val b64 = routingPath.substringAfter("/", "")
                         if (subAction in listOf("add", "onadd") && b64.isNotEmpty()) {
                             val decoded = runCatching {
                                 String(android.util.Base64.decode(b64, android.util.Base64.URL_SAFE or android.util.Base64.DEFAULT), Charsets.UTF_8)
@@ -415,7 +456,11 @@ fun NexRayMainApp(
                         subs = subs,
                         servers = servers,
                         selectedId = selected?.id,
-                        onSelect = { selected = it; NexRayStore.setSelectedId(ctx, it.id) },
+                        onSelect = {
+                            selected = it
+                            NexRayStore.setSelectedId(ctx, it.id)
+                            if (isConnected) launchVpnService(it)
+                        },
                         onDeleteServer = { srv ->
                             servers = servers.filterNot { it.id == srv.id }
                             if (selected?.id == srv.id) selected = servers.firstOrNull()

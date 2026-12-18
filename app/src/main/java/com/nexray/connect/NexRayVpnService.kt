@@ -26,7 +26,10 @@ class NexRayVpnService : VpnService() {
     companion object {
         const val ACTION_START = "com.nexray.connect.START"
         const val ACTION_STOP = "com.nexray.connect.STOP"
-        var isRunning = false
+        const val ACTION_STATE_CHANGED = "com.nexray.connect.VPN_STATE_CHANGED"
+        const val EXTRA_IS_RUNNING = "is_running"
+        const val EXTRA_ERROR = "error"
+        @Volatile var isRunning = false
 
         fun buildSingleOutboundJson(urlStr: String): String? {
             return try {
@@ -99,8 +102,26 @@ class NexRayVpnService : VpnService() {
 
         val vlessUrl = intent?.getStringExtra("vless_url") ?: return START_NOT_STICKY
         startForegroundNotification()
-        Thread { startVpn(vlessUrl) }.start()
+        Thread {
+            stopTunnelResources()
+            startVpn(vlessUrl)
+        }.start()
         return START_STICKY
+    }
+
+    override fun onRevoke() {
+        stopVpn()
+        super.onRevoke()
+    }
+
+    private fun setRunning(running: Boolean, error: String? = null) {
+        isRunning = running
+        sendBroadcast(
+            Intent(ACTION_STATE_CHANGED)
+                .setPackage(packageName)
+                .putExtra(EXTRA_IS_RUNNING, running)
+                .putExtra(EXTRA_ERROR, error)
+        )
     }
         private fun startForegroundNotification() {
         val channelId = "nexray_vpn"
@@ -142,7 +163,15 @@ class NexRayVpnService : VpnService() {
             }
 
             val configJson = buildXrayConfig(vlessUrl) ?: run {
-                stopVpn()
+                stopVpn("Не удалось разобрать конфигурацию сервера")
+                return
+            }
+
+            val appMode = NexRayStore.getStr(ctx, "app_route_mode", "all")
+            val selectedApps = NexRayStore.getSelectedApps(ctx)
+            val appsToAllow = selectedApps.filter { it != packageName }
+            if (appMode == "include" && appsToAllow.isEmpty() && !proxyOnly) {
+                stopVpn("Выберите хотя бы одно приложение для режима «Только выбранные»")
                 return
             }
 
@@ -155,14 +184,20 @@ class NexRayVpnService : VpnService() {
                 override fun startup(): Long = 0
             })
 
+            val controller = coreController
             Thread {
-                runCatching { coreController?.startLoop(configJson, 0) }
+                runCatching { controller?.startLoop(configJson, 0) }
+                    .onFailure {
+                        if (coreController === controller) {
+                            stopVpn("Не удалось запустить Xray: ${it.localizedMessage}")
+                        }
+                    }
             }.start()
 
             Thread.sleep(250)
 
             if (proxyOnly) {
-                isRunning = true
+                setRunning(true)
                 return
             }
 
@@ -182,12 +217,8 @@ class NexRayVpnService : VpnService() {
 
             dnsList.forEach { d -> runCatching { builder.addDnsServer(d) } }
 
-            val appMode = NexRayStore.getStr(ctx, "app_route_mode", "all")
-            val selectedApps = NexRayStore.getSelectedApps(ctx)
-            if (appMode == "include" && selectedApps.isNotEmpty()) {
-                selectedApps.filter { it != packageName }.forEach { pkg ->
-                    runCatching { builder.addAllowedApplication(pkg) }
-                }
+            if (appMode == "include") {
+                appsToAllow.forEach { pkg -> builder.addAllowedApplication(pkg) }
             } else {
                 runCatching { builder.addDisallowedApplication(packageName) }
                 if (appMode == "exclude") {
@@ -222,10 +253,10 @@ class NexRayVpnService : VpnService() {
                 """.trimIndent()
             )
 
-            isRunning = true
             TProxyService.TProxyStartService(tproxyConf.absolutePath, pfd.fd)
+            setRunning(true)
         } catch (_: Exception) {
-            stopVpn()
+            stopVpn("Не удалось запустить VPN-туннель")
         }
     }
 
@@ -243,18 +274,23 @@ class NexRayVpnService : VpnService() {
         }
     }
 
-    private fun stopVpn() {
-        isRunning = false
+    private fun stopVpn(error: String? = null) {
+        stopTunnelResources(error)
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+        stopSelf()
+    }
+
+    private fun stopTunnelResources(error: String? = null) {
+        setRunning(false, error)
         runCatching { TProxyService.TProxyStopService() }
         runCatching { coreController?.stopLoop() }
+        coreController = null
         runCatching { vpnInterface?.close() }
         vpnInterface = null
         runCatching {
             if (wakeLock?.isHeld == true) wakeLock?.release()
         }
         wakeLock = null
-        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
-        stopSelf()
     }
         private fun buildLocalInbounds(
         socksPort: Int,

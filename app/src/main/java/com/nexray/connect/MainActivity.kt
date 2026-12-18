@@ -814,8 +814,7 @@ fun HomeTabScreen(
                                     }
                                     DropdownMenu(
                                         expanded = showProviderMenu,
-                                        onDismissRequest = { showProviderMenu = false },
-                                        containerColor = palette.surface
+                                        onDismissRequest = { showProviderMenu = false }
                                     ) {
                                         DropdownMenuItem(
                                             text = { Text("Настройки", color = palette.textPrimary, fontSize = 14.sp) },

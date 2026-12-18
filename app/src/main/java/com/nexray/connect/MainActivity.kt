@@ -305,6 +305,67 @@ fun NexRayMainApp(
         }
     }
         CompositionLocalProvider(LocalAppColors provides palette) {
+        LaunchedEffect(deepLinkUri) {
+        val uri = deepLinkUri ?: return@LaunchedEffect
+        val full = uri.toString().trim()
+        when {
+            uri.scheme.equals("vless", ignoreCase = true) ||
+            uri.scheme.equals("hysteria2", ignoreCase = true) ||
+            uri.scheme.equals("trojan", ignoreCase = true) ||
+            uri.scheme.equals("vmess", ignoreCase = true) -> {
+                importText(full)
+                currentTab = 0
+            }
+            uri.scheme.equals("nexray", ignoreCase = true) -> {
+                val host = uri.host?.lowercase().orEmpty()
+                val path = uri.path.orEmpty().removePrefix("/")
+                when (host) {
+                    "connect", "open" -> {
+                        currentTab = 0
+                        if (!isConnected) startOrStop()
+                    }
+                    "disconnect", "close" -> {
+                        if (isConnected) startOrStop()
+                    }
+                    "toggle" -> {
+                        startOrStop()
+                    }
+                    "add" -> {
+                        val targetUrl = full.substringAfter("nexray://add/", "")
+                        if (targetUrl.isNotEmpty()) importText(targetUrl)
+                    }
+                    "import" -> {
+                        val b64 = path.ifEmpty { full.substringAfter("nexray://import/", "") }
+                        val decoded = runCatching {
+                            String(android.util.Base64.decode(b64, android.util.Base64.URL_SAFE or android.util.Base64.DEFAULT), Charsets.UTF_8)
+                        }.getOrDefault(b64)
+                        if (decoded.isNotBlank()) importText(decoded)
+                    }
+                    "routing" -> {
+                        val subAction = path.substringBefore("/")
+                        val b64 = path.substringAfter("/", "")
+                        if (subAction in listOf("add", "onadd") && b64.isNotEmpty()) {
+                            val decoded = runCatching {
+                                String(android.util.Base64.decode(b64, android.util.Base64.URL_SAFE or android.util.Base64.DEFAULT), Charsets.UTF_8)
+                            }.getOrDefault("")
+                            val newRules = decoded.lines().mapNotNull { line ->
+                                val parts = line.split("|", limit = 2)
+                                if (parts.size == 2 && parts[0].isNotBlank()) parts[0].trim() to parts[1].trim()
+                                else if (line.isNotBlank()) line.trim() to "direct"
+                                else null
+                            }
+                            if (newRules.isNotEmpty()) {
+                                val merged = NexRayStore.getCustomRules(ctx) + newRules
+                                NexRayStore.saveCustomRules(ctx, merged)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        onDeepLinkHandled()
+    }
+                
         MaterialTheme(
             colorScheme = if (isDark) {
                 darkColorScheme(background = palette.bg, surface = palette.surface)

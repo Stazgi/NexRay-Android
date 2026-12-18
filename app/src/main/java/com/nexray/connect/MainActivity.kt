@@ -345,16 +345,16 @@ fun NexRayMainApp(onThemeUpdated: (Boolean) -> Unit = {}) {
 
                 Surface(
                     color = palette.nav,
-                    shape = RoundedCornerShape(26.dp),
-                    shadowElevation = if (isDark) 8.dp else 4.dp,
+                    shape = RoundedCornerShape(22.dp),
+                    shadowElevation = if (isDark) 6.dp else 3.dp,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .padding(horizontal = 24.dp, vertical = 12.dp)
-                        .border(1.dp, palette.stroke, RoundedCornerShape(26.dp))
+                        .padding(horizontal = 28.dp, vertical = 10.dp)
+                        .border(1.dp, palette.stroke, RoundedCornerShape(22.dp))
                         .fillMaxWidth()
                 ) {
-                    Row(modifier = Modifier.padding(5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(modifier = Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         val navItems = listOf(
                             Triple(0, "Главная", Icons.Default.Home),
                             Triple(1, "Серверы", Icons.Default.Dns),
@@ -367,21 +367,21 @@ fun NexRayMainApp(onThemeUpdated: (Boolean) -> Unit = {}) {
                                 horizontalArrangement = Arrangement.Center,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(20.dp))
+                                    .clip(RoundedCornerShape(18.dp))
                                     .background(if (active) accent.copy(alpha = if (isDark) 0.18f else 0.10f) else Color.Transparent)
                                     .clickable { currentTab = idx }
-                                    .padding(vertical = 10.dp)
+                                    .padding(vertical = 8.dp)
                             ) {
-                                Icon(icon, contentDescription = label, tint = if (active) accent else palette.textSecondary, modifier = Modifier.size(19.dp))
+                                Icon(icon, contentDescription = label, tint = if (active) accent else palette.textSecondary, modifier = Modifier.size(18.dp))
                                 if (active) {
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(label, color = accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Spacer(Modifier.width(5.dp))
+                                    Text(label, color = accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 }
                             }
                         }
                     }
                 }
-
+                                
                 if (showAddDialog) {
                     AlertDialog(
                         containerColor = palette.surface,

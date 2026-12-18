@@ -288,7 +288,37 @@ object NexRayStore {
                 ServerItem(name = name, rawUrl = link, isFromSub = isSub, subUrl = subUrl)
             }
     }
-        fun measurePing(rawUrl: String): Int {
+            fun getSelectedApps(ctx: Context): Set<String> =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getStringSet("selected_apps", emptySet()) ?: emptySet()
+
+    fun setSelectedApps(ctx: Context, apps: Set<String>) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putStringSet("selected_apps", apps).apply()
+    }
+
+    fun getCustomRules(ctx: Context): List<Pair<String, String>> {
+        val raw = getStr(ctx, "custom_domain_rules", "")
+        if (raw.isBlank()) return emptyList()
+        return raw.lines().mapNotNull { line ->
+            val parts = line.split("|", limit = 2)
+            if (parts.size == 2 && parts[0].isNotBlank()) parts[0].trim() to parts[1].trim() else null
+        }
+    }
+
+    fun saveCustomRules(ctx: Context, rules: List<Pair<String, String>>) {
+        val serialized = rules.joinToString("\n") { "${it.first}|${it.second}" }
+        setStr(ctx, "custom_domain_rules", serialized)
+    }
+
+    fun measurePing(ctx: Context, rawUrl: String): Int {
+        val proto = getStr(ctx, "ping_protocol", "xray_http")
+        val timeoutMs = (getInt(ctx, "ping_timeout", 3).coerceIn(1, 15)) * 1000
+        val testUrl = getStr(ctx, "ping_url", "https://gstatic.com")
+
+        if (proto == "xray_http") {
+            val xrayMs = measureXrayHttpDelay(ctx, rawUrl, testUrl)
+            if (xrayMs > 0) return xrayMs
+        }
+
         return try {
             val trimmed = rawUrl.trim()
             val (host, port) = if (trimmed.startsWith("{")) {
@@ -302,9 +332,15 @@ object NexRayStore {
                 ?: addresses.firstOrNull()
                 ?: return -1
 
+            if (proto == "icmp") {
+                val start = System.currentTimeMillis()
+                val ok = targetAddress.isReachable(timeoutMs)
+                return if (ok) maxOf(1, (System.currentTimeMillis() - start).toInt()) else -1
+            }
+
             val start = System.currentTimeMillis()
             Socket().use { socket ->
-                socket.connect(InetSocketAddress(targetAddress, port), 4500)
+                socket.connect(InetSocketAddress(targetAddress, port), timeoutMs)
             }
             maxOf(1, (System.currentTimeMillis() - start).toInt())
         } catch (_: Exception) {
@@ -312,7 +348,21 @@ object NexRayStore {
         }
     }
 
-    private fun extractHostPortFromUrl(url: String): Pair<String, Int>? {
+    private fun measureXrayHttpDelay(ctx: Context, rawUrl: String, testUrl: String): Int {
+        return runCatching {
+            go.Seq.setContext(ctx.applicationContext)
+            libv2ray.Libv2ray.initCoreEnv(ctx.filesDir.absolutePath, "")
+            val trimmed = rawUrl.trim()
+            val configJson = if (trimmed.startsWith("{")) {
+                JSONObject(trimmed).apply { remove("remarks") }.toString()
+            } else {
+                NexRayVpnService.buildSingleOutboundJson(trimmed) ?: return -1
+            }
+            val delay = libv2ray.Libv2ray.measureOutboundDelay(configJson, testUrl).toInt()
+            if (delay > 0) delay else -1
+        }.getOrDefault(-1)
+    }
+        private fun extractHostPortFromUrl(url: String): Pair<String, Int>? {
         return try {
             val withoutScheme = url.substringAfter("://")
             val withoutFragment = withoutScheme.substringBefore("#")
@@ -418,3 +468,5 @@ object NexRayStore {
         }
     }
 }
+
+            

@@ -157,6 +157,12 @@ object NexRayStore {
     fun setInt(ctx: Context, key: String, v: Int) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(key, v).apply()
     }
+        fun getThemeMode(ctx: Context): String =
+        getStr(ctx, "theme_mode", "dark")
+
+    fun setThemeMode(ctx: Context, mode: String) {
+        setStr(ctx, "theme_mode", mode)
+    }
 
     fun getSocksUser(ctx: Context): String {
         val saved = getStr(ctx, "socks_user", "")

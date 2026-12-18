@@ -378,7 +378,6 @@ fun NexRayMainApp() {
         )
     }
 }
-
 @Composable
 fun HomeTabScreen(
     accent: Color,
@@ -413,16 +412,16 @@ fun HomeTabScreen(
                 Icon(Icons.Default.Shield, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(10.dp))
-            Text("NexRay", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+            Text("NexRay", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
             Spacer(Modifier.width(8.dp))
             Surface(
-                color = SurfaceGray,
+                color = palette.surface,
                 shape = RoundedCornerShape(8.dp)
             ) {
                 Text(
                     "v1.0.0",
                     fontSize = 11.sp,
-                    color = TextSecondary,
+                    color = palette.textSecondary,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                 )
             }
@@ -451,7 +450,7 @@ fun HomeTabScreen(
                 modifier = Modifier
                     .size(148.dp)
                     .clip(CircleShape)
-                    .background(SurfaceGray)
+                    .background(palette.surface)
                     .border(3.dp, activeColor, CircleShape)
                     .clickable { onTogglePower() }
             ) {
@@ -467,7 +466,7 @@ fun HomeTabScreen(
         Spacer(Modifier.height(10.dp))
         Text(
             text = if (isConnected) "Защищено • Туннель активен" else "Нажмите для подключения",
-            color = if (isConnected) Color(0xFF34D399) else TextSecondary,
+            color = if (isConnected) Color(0xFF34D399) else palette.textSecondary,
             fontWeight = FontWeight.SemiBold,
             fontSize = 15.sp
         )
@@ -480,29 +479,29 @@ fun HomeTabScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Surface(
-                    color = SurfaceGray,
+                    color = palette.surface,
                     shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.weight(1f).border(1.dp, StrokeLight, RoundedCornerShape(18.dp))
+                    modifier = Modifier.weight(1f).border(1.dp, palette.stroke, RoundedCornerShape(18.dp))
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp)
                     ) {
-                        Text("ВРЕМЯ СЕССИИ", fontSize = 10.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+                        Text("ВРЕМЯ СЕССИИ", fontSize = 10.sp, color = palette.textSecondary, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(3.dp))
-                        Text(timeStr, fontSize = 15.sp, color = TextPrimary, fontWeight = FontWeight.Bold)
+                        Text(timeStr, fontSize = 15.sp, color = palette.textPrimary, fontWeight = FontWeight.Bold)
                     }
                 }
                 Surface(
-                    color = SurfaceGray,
+                    color = palette.surface,
                     shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.weight(1f).border(1.dp, StrokeLight, RoundedCornerShape(18.dp))
+                    modifier = Modifier.weight(1f).border(1.dp, palette.stroke, RoundedCornerShape(18.dp))
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp)
                     ) {
-                        Text("ТРАФИК ↓ / ↑", fontSize = 10.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+                        Text("ТРАФИК ↓ / ↑", fontSize = 10.sp, color = palette.textSecondary, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(3.dp))
                         Text(
                             "${NexRayStore.formatBytes(rxBytes)} / ${NexRayStore.formatBytes(txBytes)}",
@@ -517,66 +516,6 @@ fun HomeTabScreen(
         }
 
         Spacer(Modifier.weight(1f))
-
-        Card(
-            colors = CardDefaults.cardColors(containerColor = SurfaceGray),
-            shape = RoundedCornerShape(22.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, StrokeLight, RoundedCornerShape(22.dp))
-                .clickable { onOpenServers() }
-        ) {
-            Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(accent.copy(alpha = 0.16f))
-                ) {
-                    Icon(Icons.Default.Public, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = selected?.name ?: "Сервер не выбран",
-                        color = TextPrimary,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = subTitle.ifEmpty { "Нажмите, чтобы выбрать сервер" },
-                        color = TextSecondary,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                selected?.pingMs?.let { ms ->
-                    if (ms > 0) {
-                        Surface(
-                            color = Color(0xFF10B981).copy(alpha = 0.16f),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.padding(end = 6.dp)
-                        ) {
-                            Text(
-                                text = "$ms ms",
-                                color = Color(0xFF34D399),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-                }
-                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = TextSecondary)
-            }
-        }
-
-                Spacer(Modifier.weight(1f))
 
         Card(
             colors = CardDefaults.cardColors(containerColor = palette.surface),

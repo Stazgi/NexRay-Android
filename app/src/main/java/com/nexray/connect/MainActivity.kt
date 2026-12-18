@@ -35,28 +35,35 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
+data class AppPalette(
+    val isDark: Boolean,
+    val bg: Color,
+    val surface: Color,
+    val nav: Color,
+    val textPrimary: Color,
+    val textSecondary: Color,
+    val stroke: Color,
+    val accent: Color
+)
 
-private val BgGray = Color(0xFF181A20)
-private val SurfaceGray = Color(0xFF22252E)
-private val NavGray = Color(0xFF282C37)
-private val TextPrimary = Color(0xFFF1F3F9)
-private val TextSecondary = Color(0xFF9AA0B2)
-private val StrokeLight = Color.White.copy(alpha = 0.08f)
+val LocalAppColors = staticCompositionLocalOf {
+    AppPalette(
+        isDark = true,
+        bg = Color(0xFF181A20),
+        surface = Color(0xFF22252E),
+        nav = Color(0xFF282C37),
+        textPrimary = Color(0xFFF1F3F9),
+        textSecondary = Color(0xFF9AA0B2),
+        stroke = Color.White.copy(alpha = 0.08f),
+        accent = Color(0xE6FFFFFF)
+    )
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(
-                colorScheme = darkColorScheme(
-                    background = BgGray,
-                    surface = SurfaceGray
-                )
-            ) {
-                Surface(modifier = Modifier.fillMaxSize(), color = BgGray) {
-                    NexRayMainApp()
-                }
-            }
+            NexRayMainApp()
         }
     }
 }
@@ -67,14 +74,36 @@ fun NexRayMainApp() {
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
 
-    var currentTab by remember { mutableIntStateOf(0) }
-    var themeKey by remember { mutableStateOf(NexRayStore.getStr(ctx, "theme_key", "blue")) }
-    val accent = when (themeKey) {
-        "emerald" -> Color(0xFF10B981)
-        "violet" -> Color(0xFF8B5CF6)
-        "white" -> Color(0xE6FFFFFF)
-        else -> Color(0xFF3B82F6)
+        var currentTab by remember { mutableIntStateOf(0) }
+    var themeMode by remember { mutableStateOf(NexRayStore.getThemeMode(ctx)) }
+    val isDark = themeMode != "light"
+
+    val palette = remember(isDark) {
+        if (isDark) {
+            AppPalette(
+                isDark = true,
+                bg = Color(0xFF181A20),
+                surface = Color(0xFF22252E),
+                nav = Color(0xFF282C37),
+                textPrimary = Color(0xFFF1F3F9),
+                textSecondary = Color(0xFF9AA0B2),
+                stroke = Color.White.copy(alpha = 0.08f),
+                accent = Color(0xE6FFFFFF)
+            )
+        } else {
+            AppPalette(
+                isDark = false,
+                bg = Color(0xFFF4F5F8),
+                surface = Color(0xFFFFFFFF),
+                nav = Color(0xFFFFFFFF),
+                textPrimary = Color(0xFF14161B),
+                textSecondary = Color(0xFF646B7A),
+                stroke = Color.Black.copy(alpha = 0.08f),
+                accent = Color(0xFF181A20)
+            )
+        }
     }
+    val accent = palette.accent
 
     var servers by remember { mutableStateOf(NexRayStore.loadServers(ctx)) }
     var selected by remember {
@@ -211,7 +240,15 @@ fun NexRayMainApp() {
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(BgGray)) {
+        CompositionLocalProvider(LocalAppColors provides palette) {
+        MaterialTheme(
+            colorScheme = if (isDark) {
+                darkColorScheme(background = palette.bg, surface = palette.surface)
+            } else {
+                lightColorScheme(background = palette.bg, surface = palette.surface)
+            }
+        ) {
+            Box(modifier = Modifier.fillMaxSize().background(palette.bg)) {
         when (currentTab) {
             0 -> {
                 val activeSubTitle = subs.find { it.url == selected?.subUrl }?.title
@@ -258,8 +295,8 @@ fun NexRayMainApp() {
             )
             2 -> SettingsTabScreen(
                 accent = accent,
-                themeKey = themeKey,
-                onThemeChange = { themeKey = it; NexRayStore.setStr(ctx, "theme_key", it) },
+                themeMode = themeMode,
+                onThemeModeChange = { themeMode = it; NexRayStore.setThemeMode(ctx, it) },        
                 bypassRu = bypassRu,
                 onBypassRuChange = { bypassRu = it; NexRayStore.setBool(ctx, "bypass_ru", it) },
                 bypassLan = bypassLan,
@@ -357,6 +394,7 @@ fun HomeTabScreen(
     onShowAdd: () -> Unit,
     onPaste: () -> Unit
 ) {
+    val palette = LocalAppColors.current
     val activeColor = if (isConnected) Color(0xFF10B981) else accent
 
     Column(
@@ -538,34 +576,94 @@ fun HomeTabScreen(
             }
         }
 
+                Spacer(Modifier.weight(1f))
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = palette.surface),
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, palette.stroke, RoundedCornerShape(22.dp))
+                .clickable { onOpenServers() }
+        ) {
+            Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(accent.copy(alpha = 0.16f))
+                ) {
+                    Icon(Icons.Default.Public, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = selected?.name ?: "Сервер не выбран",
+                        color = palette.textPrimary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = subTitle.ifEmpty { "Нажмите, чтобы выбрать сервер" },
+                        color = palette.textSecondary,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                selected?.pingMs?.let { ms ->
+                    if (ms > 0) {
+                        Surface(
+                            color = Color(0xFF10B981).copy(alpha = 0.16f),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.padding(end = 6.dp)
+                        ) {
+                            Text(
+                                text = "$ms ms",
+                                color = Color(0xFF34D399),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = palette.textSecondary)
+            }
+        }
+
         Spacer(Modifier.height(10.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             Button(
                 onClick = onShowAdd,
-                colors = ButtonDefaults.buttonColors(containerColor = SurfaceGray),
+                colors = ButtonDefaults.buttonColors(containerColor = palette.surface),
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .weight(1f)
                     .height(50.dp)
-                    .border(1.dp, StrokeLight, RoundedCornerShape(18.dp))
+                    .border(1.dp, palette.stroke, RoundedCornerShape(18.dp))
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Добавить", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Добавить", color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
             Button(
                 onClick = onPaste,
-                colors = ButtonDefaults.buttonColors(containerColor = SurfaceGray),
+                colors = ButtonDefaults.buttonColors(containerColor = palette.surface),
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .weight(1f)
                     .height(50.dp)
-                    .border(1.dp, StrokeLight, RoundedCornerShape(18.dp))
+                    .border(1.dp, palette.stroke, RoundedCornerShape(18.dp))
             ) {
                 Icon(Icons.Default.ContentPaste, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Вставить", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Вставить", color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 

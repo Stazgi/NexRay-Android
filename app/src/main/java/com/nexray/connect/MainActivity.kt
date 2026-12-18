@@ -186,7 +186,8 @@ fun NexRayMainApp() {
             pingAll()
         }
     }
-        LaunchedEffect(Unit) {
+
+    LaunchedEffect(Unit) {
         if (servers.isNotEmpty()) pingAll()
         if (autoUpdateSub && subs.isNotEmpty()) {
             subs.forEach { importText(it.url) }
@@ -340,6 +341,7 @@ fun NexRayMainApp() {
         )
     }
 }
+
 @Composable
 fun HomeTabScreen(
     accent: Color,

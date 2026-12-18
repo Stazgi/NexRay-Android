@@ -72,10 +72,15 @@ val LocalAppColors = staticCompositionLocalOf {
 }
 
 class MainActivity : ComponentActivity() {
+    private var incomingUri by mutableStateOf<Uri?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        incomingUri = intent?.data
         setContent {
             NexRayMainApp(
+                deepLinkUri = incomingUri,
+                onDeepLinkHandled = { incomingUri = null },
                 onThemeUpdated = { isDark ->
                     val style = if (isDark) {
                         SystemBarStyle.dark(AndroidColor.TRANSPARENT)
@@ -86,6 +91,12 @@ class MainActivity : ComponentActivity() {
                 }
             )
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        incomingUri = intent.data
     }
 }
 @OptIn(ExperimentalMaterial3Api::class)

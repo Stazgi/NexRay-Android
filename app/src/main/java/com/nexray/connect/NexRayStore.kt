@@ -32,7 +32,8 @@ data class SubInfo(
     val totalBytes: Long = 0L,
     val expireSec: Long = 0L,
     val supportUrl: String = "",
-    val announce: String = ""
+    val announce: String = "",
+    val updatedAtMillis: Long = 0L
 )
 
 object NexRayStore {
@@ -83,6 +84,7 @@ object NexRayStore {
             obj.put("expireSec", it.expireSec)
             obj.put("supportUrl", it.supportUrl)
             obj.put("announce", it.announce)
+            obj.put("updatedAtMillis", it.updatedAtMillis)
             arr.put(obj)
         }
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -107,7 +109,8 @@ object NexRayStore {
                             totalBytes = obj.optLong("totalBytes", 0L),
                             expireSec = obj.optLong("expireSec", 0L),
                             supportUrl = obj.optString("supportUrl", ""),
-                            announce = obj.optString("announce", "")
+                            announce = obj.optString("announce", ""),
+                            updatedAtMillis = obj.optLong("updatedAtMillis", 0L)
                         )
                     )
                 }
@@ -124,7 +127,8 @@ object NexRayStore {
                     totalBytes = p.getLong("sub_total", 0L),
                     expireSec = p.getLong("sub_expire", 0L),
                     supportUrl = p.getString("sub_support", "") ?: "",
-                    announce = p.getString("sub_announce", "") ?: ""
+                    announce = p.getString("sub_announce", "") ?: "",
+                    updatedAtMillis = 0L
                 )
             )
         } else emptyList()
@@ -249,7 +253,8 @@ object NexRayStore {
             totalBytes = total,
             expireSec = expire,
             supportUrl = supportUrl,
-            announce = announce
+            announce = announce,
+            updatedAtMillis = System.currentTimeMillis()
         )
         return Pair(info, parseLines(decoded, isSub = true, subUrl = urlStr))
     }

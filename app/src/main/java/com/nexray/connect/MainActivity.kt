@@ -47,6 +47,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 
 data class AppPalette(
@@ -64,14 +66,14 @@ data class AppPalette(
 val LocalAppColors = staticCompositionLocalOf {
     AppPalette(
         isDark = true,
-        bg = Color(0xFF181A20),
-        surface = Color(0xFF22252E),
-        nav = Color(0xFF282C37),
+        bg = Color(0xFF0F1115),
+        surface = Color(0xFF171A21),
+        nav = Color(0xFF171A21),
         textPrimary = Color(0xFFF1F3F9),
         textSecondary = Color(0xFF9AA0B2),
-        stroke = Color.White.copy(alpha = 0.08f),
-        accent = Color(0xE6FFFFFF),
-        ringOuter = Color(0xFF2A2E39)
+        stroke = Color.White.copy(alpha = 0.07f),
+        accent = Color(0xFF4F8EF7),
+        ringOuter = Color(0xFF1E222B)
     )
 }
 
@@ -126,14 +128,14 @@ fun NexRayMainApp(
         if (isDark) {
             AppPalette(
                 isDark = true,
-                bg = Color(0xFF181A20),
-                surface = Color(0xFF22252E),
-                nav = Color(0xFF282C37),
+                bg = Color(0xFF0F1115),
+                surface = Color(0xFF171A21),
+                nav = Color(0xFF171A21),
                 textPrimary = Color(0xFFF1F3F9),
                 textSecondary = Color(0xFF9AA0B2),
-                stroke = Color.White.copy(alpha = 0.08f),
-                accent = Color(0xE6FFFFFF),
-                ringOuter = Color(0xFF2A2E39)
+                stroke = Color.White.copy(alpha = 0.07f),
+                accent = Color(0xFF4F8EF7),
+                ringOuter = Color(0xFF1E222B)
             )
         } else {
             AppPalette(
@@ -526,14 +528,19 @@ fun NexRayMainApp(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(RoundedCornerShape(18.dp))
-                                    .background(if (active) accent.copy(alpha = if (isDark) 0.18f else 0.10f) else Color.Transparent)
+                                    .background(if (active) accent.copy(alpha = 0.16f) else Color.Transparent)
                                     .clickable { currentTab = idx }
-                                    .padding(vertical = 8.dp)
+                                    .padding(vertical = 6.dp)
                             ) {
-                                Icon(icon, contentDescription = label, tint = if (active) accent else palette.textSecondary, modifier = Modifier.size(18.dp))
-                                if (active) {
-                                    Spacer(Modifier.width(5.dp))
-                                    Text(label, color = accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Icon(icon, contentDescription = label, tint = if (active) accent else palette.textSecondary, modifier = Modifier.size(18.dp))
+                                    Text(
+                                        label,
+                                        color = if (active) accent else palette.textSecondary,
+                                        fontSize = 10.sp,
+                                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                        maxLines = 1
+                                    )
                                 }
                             }
                         }
@@ -715,7 +722,7 @@ fun HomeTabScreen(
                     Icon(Icons.Default.Shield, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
                 }
                 Spacer(Modifier.width(10.dp))
-                Text("NexRay", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                Text("NexRay", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = accent)
                 Spacer(Modifier.width(8.dp))
                 Text("v1.0.0", fontSize = 12.sp, color = palette.textSecondary)
                 Spacer(Modifier.weight(1f))
@@ -723,29 +730,10 @@ fun HomeTabScreen(
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = accent)
                     Spacer(Modifier.width(8.dp))
                 }
-                if (displayedServers.isNotEmpty() || activeSub != null) {
-                    Surface(
-                        color = palette.surface,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.border(1.dp, palette.stroke, RoundedCornerShape(12.dp))
-                    ) {
-                        Row {
-                            IconButton(onClick = onShowAdd, modifier = Modifier.size(36.dp)) {
-                                Icon(Icons.Default.Add, contentDescription = "Добавить", tint = accent, modifier = Modifier.size(18.dp))
-                            }
-                            IconButton(onClick = onPaste, modifier = Modifier.size(36.dp)) {
-                                Icon(Icons.Default.ContentPaste, contentDescription = "Вставить", tint = accent, modifier = Modifier.size(17.dp))
-                            }
-                            IconButton(onClick = onScanQr, modifier = Modifier.size(36.dp)) {
-                                Icon(Icons.Default.QrCodeScanner, contentDescription = "QR-код", tint = accent, modifier = Modifier.size(17.dp))
-                            }
-                        }
-                    }
-                }
             }
         }
 
-        item {
+        if (isConnected) item {
             val timeStr = String.format(Locale.US, "%02d:%02d:%02d", elapsedSec / 3600, (elapsedSec % 3600) / 60, elapsedSec % 60)
             Row(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
@@ -783,6 +771,11 @@ fun HomeTabScreen(
                         .background(
                             if (isConnected) Color(0xFF10B981).copy(alpha = 0.14f)
                             else palette.ringOuter
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = if (isConnected) Color(0xFF10B981).copy(alpha = 0.55f) else palette.stroke,
+                            shape = CircleShape
                         )
                 ) {
                     Box(
@@ -849,7 +842,7 @@ fun HomeTabScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = accent.copy(alpha = if (palette.isDark) 0.22f else 0.12f)),
                             shape = RoundedCornerShape(16.dp),
                             elevation = ButtonDefaults.buttonElevation(0.dp),
-                            modifier = Modifier.weight(1f).height(48.dp)
+                            modifier = Modifier.weight(1.3f).height(48.dp)
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
@@ -922,15 +915,24 @@ fun HomeTabScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                                 if (activeSub != null) {
-                                    IconButton(onClick = { onRefreshSub(activeSub) }, modifier = Modifier.size(32.dp)) {
+                                    IconButton(
+                                        onClick = { onRefreshSub(activeSub) },
+                                        modifier = Modifier.size(32.dp).clip(CircleShape).background(palette.bg)
+                                    ) {
                                         Icon(Icons.Default.Refresh, contentDescription = "Обновить", tint = palette.textSecondary, modifier = Modifier.size(18.dp))
                                     }
                                 }
-                                IconButton(onClick = onPingAll, modifier = Modifier.size(32.dp)) {
+                                IconButton(
+                                    onClick = onPingAll,
+                                    modifier = Modifier.size(32.dp).clip(CircleShape).background(palette.bg)
+                                ) {
                                     Icon(Icons.Default.Speed, contentDescription = "Пинг", tint = palette.textSecondary, modifier = Modifier.size(18.dp))
                                 }
                                 Box {
-                                    IconButton(onClick = { showProviderMenu = true }, modifier = Modifier.size(32.dp)) {
+                                    IconButton(
+                                        onClick = { showProviderMenu = true },
+                                        modifier = Modifier.size(32.dp).clip(CircleShape).background(palette.bg)
+                                    ) {
                                         Icon(Icons.Default.MoreHoriz, contentDescription = "Меню", tint = palette.textSecondary, modifier = Modifier.size(19.dp))
                                     }
                                     DropdownMenu(
@@ -1013,6 +1015,29 @@ fun HomeTabScreen(
                                     }
                                 }
 
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    val updatedAt = activeSub?.updatedAtMillis ?: 0L
+                                    Text(
+                                        text = if (updatedAt > 0L) {
+                                            SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(updatedAt))
+                                        } else "—",
+                                        color = palette.textSecondary,
+                                        fontSize = 11.sp
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(
+                                        text = displayedServers.size.toString(),
+                                        color = palette.textSecondary,
+                                        fontSize = 11.sp
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Icon(Icons.Default.Dns, contentDescription = "Количество серверов", tint = palette.textSecondary, modifier = Modifier.size(14.dp))
+                                }
+
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     displayedServers.forEach { srv ->
                                         val isSel = srv.id == selected?.id
@@ -1025,33 +1050,68 @@ fun HomeTabScreen(
                                                     else palette.bg.copy(alpha = 0.6f)
                                                 )
                                                 .border(
-                                                    width = if (isSel) 1.5.dp else 1.dp,
-                                                    color = if (isSel) accent.copy(alpha = 0.55f) else palette.stroke,
+                                                    width = 1.dp,
+                                                    color = if (isSel) accent.copy(alpha = 0.6f) else palette.stroke,
                                                     shape = RoundedCornerShape(14.dp)
                                                 )
                                                 .clickable { onSelectServer(srv) }
                                                 .padding(horizontal = 12.dp, vertical = 11.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
+                                            ServerFlagIcon(srv.name)
+                                            Spacer(Modifier.width(10.dp))
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
-                                                    text = srv.name,
+                                                    text = serverDisplayName(srv.name),
                                                     color = palette.textPrimary,
                                                     fontSize = 14.sp,
                                                     fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
-                                                Text(
-                                                    text = if (srv.rawUrl.trim().startsWith("{")) "XRAY • JSON" else "VLESS • REALITY",
-                                                    color = palette.textSecondary,
-                                                    fontSize = 11.sp
-                                                )
+                                                ServerProtocolMetadata(srv.rawUrl)
                                             }
                                             PingBadge(ms = srv.pingMs, modifier = Modifier.padding(start = 8.dp))
                                         }
                                     }
                                 }
+                            }
+                        }
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Button(
+                            onClick = onShowAdd,
+                            colors = ButtonDefaults.buttonColors(containerColor = accent.copy(alpha = if (palette.isDark) 0.20f else 0.12f)),
+                            shape = RoundedCornerShape(15.dp),
+                            elevation = ButtonDefaults.buttonElevation(0.dp),
+                            modifier = Modifier.weight(1.3f).height(48.dp)
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Добавить", color = accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Button(
+                            onClick = onPaste,
+                            colors = ButtonDefaults.buttonColors(containerColor = palette.surface),
+                            shape = RoundedCornerShape(15.dp),
+                            elevation = ButtonDefaults.buttonElevation(0.dp),
+                            modifier = Modifier.weight(1f).height(48.dp).border(1.dp, palette.stroke, RoundedCornerShape(15.dp))
+                        ) {
+                            Icon(Icons.Default.ContentPaste, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Вставить", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        }
+                        Surface(
+                            onClick = onScanQr,
+                            color = palette.surface,
+                            shape = RoundedCornerShape(15.dp),
+                            modifier = Modifier.size(48.dp).border(1.dp, palette.stroke, RoundedCornerShape(15.dp))
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.QrCodeScanner, contentDescription = "QR-код", tint = accent, modifier = Modifier.size(20.dp))
                             }
                         }
                     }

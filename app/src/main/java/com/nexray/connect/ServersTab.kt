@@ -9,6 +9,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
@@ -23,10 +24,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.withStyle
 import org.json.JSONObject
 import java.net.URI
 
@@ -61,7 +65,7 @@ private fun detectProtocolName(rawUrl: String): String {
     }
 }
 
-private fun formatServerSubtitle(rawUrl: String): String {
+internal fun formatServerSubtitle(rawUrl: String): String {
     val trimmed = rawUrl.trim()
     if (trimmed.startsWith("{")) {
         return runCatching {
@@ -106,6 +110,60 @@ private fun formatServerSubtitle(rawUrl: String): String {
         "$proto • $net • $sec"
     }.getOrDefault("VLESS")
 }
+
+private val serverFlagRegex = Regex("""[\uD83C][\uDDE6-\uDDFF]{2}""")
+
+internal fun serverCountryFlag(name: String): String? =
+    serverFlagRegex.findAll(name)
+        .firstOrNull { it.range.first == 0 || it.range.last == name.lastIndex }
+        ?.value
+
+internal fun serverDisplayName(name: String): String {
+    val flagMatch = serverFlagRegex.findAll(name)
+        .firstOrNull { it.range.first == 0 || it.range.last == name.lastIndex }
+        ?: return name
+    return name.removeRange(flagMatch.range).trim()
+}
+
+@Composable
+internal fun ServerFlagIcon(name: String) {
+    val palette = LocalAppColors.current
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(38.dp)
+            .clip(CircleShape)
+            .background(palette.bg)
+            .border(1.dp, palette.stroke, CircleShape)
+    ) {
+        val flag = serverCountryFlag(name)
+        if (flag != null) {
+            Text(flag, fontSize = 18.sp)
+        } else {
+            Icon(Icons.Default.Public, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+@Composable
+internal fun ServerProtocolMetadata(rawUrl: String) {
+    val palette = LocalAppColors.current
+    val parts = remember(rawUrl) { formatServerSubtitle(rawUrl).split(" • ") }
+    val metadata = buildAnnotatedString {
+        parts.forEachIndexed { index, part ->
+            if (index > 0) append(" • ")
+            val color = when {
+                part.equals("JSON", ignoreCase = true) -> Color(0xFFEAB308)
+                part.equals("REALITY", ignoreCase = true) || part.equals("TLS", ignoreCase = true) -> Color(0xFF2DD4BF)
+                index == 0 -> Color(0xFF4F8EF7)
+                else -> palette.textSecondary
+            }
+            withStyle(SpanStyle(color = color)) { append(part) }
+        }
+    }
+    Text(metadata, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
 @Composable
 fun ServersTabScreen(
     accent: Color,
@@ -347,7 +405,6 @@ fun ServersTabScreen(
                                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     subServers.forEach { srv ->
                                         val isSel = srv.id == selectedId
-                                        val subtitle = remember(srv.rawUrl) { formatServerSubtitle(srv.rawUrl) }
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -357,17 +414,19 @@ fun ServersTabScreen(
                                                     else palette.bg.copy(alpha = 0.6f)
                                                 )
                                                 .border(
-                                                    width = if (isSel) 1.5.dp else 1.dp,
-                                                    color = if (isSel) accent.copy(alpha = 0.55f) else palette.stroke,
+                                                    width = 1.dp,
+                                                    color = if (isSel) accent.copy(alpha = 0.6f) else palette.stroke,
                                                     shape = RoundedCornerShape(14.dp)
                                                 )
                                                 .clickable { onSelect(srv) }
                                                 .padding(horizontal = 12.dp, vertical = 11.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
+                                            ServerFlagIcon(srv.name)
+                                            Spacer(Modifier.width(10.dp))
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
-                                                    text = srv.name,
+                                                    text = serverDisplayName(srv.name),
                                                     color = palette.textPrimary,
                                                     fontSize = 14.sp,
                                                     fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal,
@@ -375,13 +434,7 @@ fun ServersTabScreen(
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                                 Spacer(Modifier.height(2.dp))
-                                                Text(
-                                                    text = subtitle,
-                                                    color = palette.textSecondary,
-                                                    fontSize = 11.sp,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
+                                                ServerProtocolMetadata(srv.rawUrl)
                                             }
                                             srv.pingMs?.let { ms ->
                                                 if (ms > 0) {
@@ -423,7 +476,6 @@ fun ServersTabScreen(
                             )
                             standaloneServers.forEach { srv ->
                                 val isSel = srv.id == selectedId
-                                val subtitle = remember(srv.rawUrl) { formatServerSubtitle(srv.rawUrl) }
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -433,17 +485,19 @@ fun ServersTabScreen(
                                             else palette.bg.copy(alpha = 0.6f)
                                         )
                                         .border(
-                                            width = if (isSel) 1.5.dp else 1.dp,
-                                            color = if (isSel) accent.copy(alpha = 0.55f) else palette.stroke,
+                                            width = 1.dp,
+                                            color = if (isSel) accent.copy(alpha = 0.6f) else palette.stroke,
                                             shape = RoundedCornerShape(14.dp)
                                         )
                                         .clickable { onSelect(srv) }
                                         .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    ServerFlagIcon(srv.name)
+                                    Spacer(Modifier.width(10.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = srv.name,
+                                            text = serverDisplayName(srv.name),
                                             color = palette.textPrimary,
                                             fontSize = 14.sp,
                                             fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal,
@@ -451,13 +505,7 @@ fun ServersTabScreen(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Spacer(Modifier.height(2.dp))
-                                        Text(
-                                            text = subtitle,
-                                            color = palette.textSecondary,
-                                            fontSize = 11.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        ServerProtocolMetadata(srv.rawUrl)
                                     }
                                     srv.pingMs?.let { ms ->
                                         if (ms > 0) {

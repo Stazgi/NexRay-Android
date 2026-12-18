@@ -28,9 +28,6 @@ import androidx.compose.ui.unit.sp
 import org.json.JSONObject
 import java.net.URI
 
-private val CardGray = Color(0xFF22252E)
-private val BorderLight = Color.White.copy(alpha = 0.08f)
-
 private fun formatServerSubtitle(rawUrl: String): String {
     val trimmed = rawUrl.trim()
     if (trimmed.startsWith("{")) {
@@ -72,7 +69,6 @@ private fun formatServerSubtitle(rawUrl: String): String {
         "VLESS • $net • $sec • :$port"
     }.getOrDefault("VLESS")
 }
-
 @Composable
 fun ServersTabScreen(
     accent: Color,
@@ -90,6 +86,7 @@ fun ServersTabScreen(
 ) {
     val ctx = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    val palette = LocalAppColors.current
     var search by remember { mutableStateOf("") }
     var copiedUrl by remember { mutableStateOf("") }
 
@@ -104,10 +101,14 @@ fun ServersTabScreen(
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Серверы", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF1F3F9))
-                Text("${servers.size} доступно • ${subs.size} подп.", fontSize = 13.sp, color = Color(0xFF9AA0B2))
+                Text("Серверы", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                Text("${servers.size} доступно • ${subs.size} подп.", fontSize = 13.sp, color = palette.textSecondary)
             }
-            Surface(color = CardGray, shape = RoundedCornerShape(14.dp)) {
+            Surface(
+                color = palette.surface,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.border(1.dp, palette.stroke, RoundedCornerShape(14.dp))
+            ) {
                 Row {
                     IconButton(onClick = onSortByPing) {
                         Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Сортировать", tint = accent)
@@ -126,26 +127,29 @@ fun ServersTabScreen(
         OutlinedTextField(
             value = search,
             onValueChange = { search = it },
-            placeholder = { Text("Поиск по стране или названию...", fontSize = 14.sp, color = Color(0xFF9AA0B2)) },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF9AA0B2)) },
+            placeholder = { Text("Поиск по стране или названию...", fontSize = 14.sp, color = palette.textSecondary) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = palette.textSecondary) },
             trailingIcon = {
                 if (search.isNotEmpty()) {
                     IconButton(onClick = { search = "" }) {
-                        Icon(Icons.Default.Close, contentDescription = null, tint = Color(0xFF9AA0B2))
+                        Icon(Icons.Default.Close, contentDescription = null, tint = palette.textSecondary)
                     }
                 }
             },
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = CardGray,
-                unfocusedContainerColor = CardGray,
+                focusedContainerColor = palette.surface,
+                unfocusedContainerColor = palette.surface,
                 focusedBorderColor = accent,
-                unfocusedBorderColor = BorderLight
+                unfocusedBorderColor = palette.stroke,
+                focusedTextColor = palette.textPrimary,
+                unfocusedTextColor = palette.textPrimary
             ),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp)
         )
         Spacer(Modifier.height(12.dp))
+
                 LazyColumn(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -153,9 +157,9 @@ fun ServersTabScreen(
         ) {
             items(subs, key = { it.url }) { subInfo ->
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = CardGray),
+                    colors = CardDefaults.cardColors(containerColor = palette.surface),
                     shape = RoundedCornerShape(22.dp),
-                    modifier = Modifier.border(1.dp, BorderLight, RoundedCornerShape(22.dp))
+                    modifier = Modifier.border(1.dp, palette.stroke, RoundedCornerShape(22.dp))
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -163,7 +167,7 @@ fun ServersTabScreen(
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = subInfo.title.ifEmpty { "Активная подписка" },
-                                color = Color(0xFFF1F3F9),
+                                color = palette.textPrimary,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp,
                                 maxLines = 1,
@@ -197,7 +201,7 @@ fun ServersTabScreen(
                             LinearProgressIndicator(
                                 progress = { progress },
                                 color = accent,
-                                trackColor = Color.White.copy(alpha = 0.12f),
+                                trackColor = palette.stroke,
                                 modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(6.dp))
                             )
                             Row(modifier = Modifier.fillMaxWidth()) {
@@ -205,10 +209,10 @@ fun ServersTabScreen(
                                     val diff = (subInfo.expireSec - System.currentTimeMillis() / 1000L) / 86400L
                                     if (diff > 0) "Осталось $diff дн." else "Срок истёк"
                                 } else "Безлимит по времени"
-                                Text(daysLeft, color = Color(0xFF9AA0B2), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                Text(daysLeft, color = palette.textSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
                                 Text(
                                     "${NexRayStore.formatBytes(subInfo.usedBytes)} / ${NexRayStore.formatBytes(subInfo.totalBytes)}",
-                                    color = Color(0xFFD0D5E2),
+                                    color = palette.textPrimary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -216,7 +220,7 @@ fun ServersTabScreen(
                         }
 
                         if (subInfo.announce.isNotEmpty()) {
-                            Text(subInfo.announce, color = Color(0xFFD0D5E2), fontSize = 13.sp)
+                            Text(subInfo.announce, color = palette.textSecondary, fontSize = 13.sp)
                         }
 
                         if (subInfo.supportUrl.isNotEmpty()) {
@@ -224,31 +228,34 @@ fun ServersTabScreen(
                                 onClick = {
                                     runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(subInfo.supportUrl))) }
                                 },
-                                colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xFF2C303C)),
+                                colors = ButtonDefaults.filledTonalButtonColors(containerColor = palette.bg),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.height(34.dp)
                             ) {
                                 Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Поддержка", color = Color(0xFFF1F3F9), fontSize = 12.sp)
+                                Text("Поддержка", color = palette.textPrimary, fontSize = 12.sp)
                             }
                         }
                     }
                 }
             }
 
-            if (filtered.isEmpty()) {
+                        if (filtered.isEmpty()) {
                 item {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 36.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("Список серверов пуст", color = Color(0xFF9AA0B2), fontSize = 14.sp)
+                        Text("Список серверов пуст", color = palette.textSecondary, fontSize = 14.sp)
                         Spacer(Modifier.height(12.dp))
                         Button(
                             onClick = onPasteClipboard,
-                            colors = ButtonDefaults.buttonColors(containerColor = accent),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = accent,
+                                contentColor = palette.bg
+                            ),
                             shape = RoundedCornerShape(14.dp)
                         ) {
                             Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -259,28 +266,28 @@ fun ServersTabScreen(
                 }
             }
 
-            items(filtered, key = { it.id }) { srv ->
+                                    items(filtered, key = { it.id }) { srv ->
                 val isSel = srv.id == selectedId
                 val subtitle = remember(srv.rawUrl) { formatServerSubtitle(srv.rawUrl) }
                 Card(
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isSel) accent.copy(alpha = 0.16f) else CardGray
+                        containerColor = if (isSel) accent.copy(alpha = 0.14f) else palette.surface
                     ),
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .border(
                             width = if (isSel) 1.5.dp else 1.dp,
-                            color = if (isSel) accent.copy(alpha = 0.6f) else BorderLight,
+                            color = if (isSel) accent.copy(alpha = 0.6f) else palette.stroke,
                             shape = RoundedCornerShape(18.dp)
                         )
                         .clickable { onSelect(srv) }
                 ) {
                     Row(modifier = Modifier.padding(14.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(srv.name, color = Color(0xFFF1F3F9), fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(srv.name, color = palette.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.height(2.dp))
-                            Text(subtitle, color = Color(0xFF9AA0B2), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(subtitle, color = palette.textSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         srv.pingMs?.let { ms ->
                             val pingColor = when {
@@ -305,7 +312,7 @@ fun ServersTabScreen(
                         }
                         if (isSel) Icon(Icons.Default.CheckCircle, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
                         IconButton(onClick = { onDeleteServer(srv) }, modifier = Modifier.size(32.dp)) {
-                            Icon(Icons.Default.Close, contentDescription = "Удалить", tint = Color(0xFF9AA0B2), modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Close, contentDescription = "Удалить", tint = palette.textSecondary, modifier = Modifier.size(18.dp))
                         }
                     }
                 }

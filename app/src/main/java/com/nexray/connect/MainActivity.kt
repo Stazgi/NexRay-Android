@@ -36,6 +36,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -85,6 +88,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NexRayMainApp(onThemeUpdated: (Boolean) -> Unit = {}) {
     val ctx = LocalContext.current
@@ -170,8 +174,7 @@ fun NexRayMainApp(onThemeUpdated: (Boolean) -> Unit = {}) {
             }
         }
     }
-
-    fun launchVpnService() {
+        fun launchVpnService() {
         val srv = selected ?: return
         val intent = Intent(ctx, NexRayVpnService::class.java).apply {
             action = NexRayVpnService.ACTION_START
@@ -239,6 +242,39 @@ fun NexRayMainApp(onThemeUpdated: (Boolean) -> Unit = {}) {
         }
     }
 
+    val filePickerLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            runCatching {
+                ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+            }.getOrNull()?.let { content ->
+                if (content.isNotBlank()) {
+                    importText(content)
+                    showAddDialog = false
+                }
+            }
+        }
+    }
+
+    fun startQrScan(fillDialogOnly: Boolean = false) {
+        val options = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+            .enableAutoZoom()
+            .build()
+        val scanner = GmsBarcodeScanning.getClient(ctx, options)
+        scanner.startScan()
+            .addOnSuccessListener { barcode ->
+                val value = barcode.rawValue?.trim().orEmpty()
+                if (value.isNotEmpty()) {
+                    if (fillDialogOnly) {
+                        dialogInput = value
+                    } else {
+                        importText(value)
+                        showAddDialog = false
+                    }
+                }
+            }
+    }
+
     LaunchedEffect(Unit) {
         if (servers.isNotEmpty()) pingAll()
         if (autoUpdateSub && subs.isNotEmpty()) {
@@ -296,7 +332,8 @@ fun NexRayMainApp(onThemeUpdated: (Boolean) -> Unit = {}) {
                         onPingAll = { pingAll() },
                         onTogglePower = { startOrStop() },
                         onShowAdd = { showAddDialog = true },
-                        onPaste = { clipboard.getText()?.text?.let { importText(it) } }
+                        onPaste = { clipboard.getText()?.text?.let { importText(it) } },
+                        onScanQr = { startQrScan(fillDialogOnly = false) }
                     )
                     1 -> ServersTabScreen(
                         accent = accent,
@@ -381,31 +418,119 @@ fun NexRayMainApp(onThemeUpdated: (Boolean) -> Unit = {}) {
                         }
                     }
                 }
-                                
-                if (showAddDialog) {
-                    AlertDialog(
-                        containerColor = palette.surface,
+                                if (showAddDialog) {
+                    ModalBottomSheet(
                         onDismissRequest = { showAddDialog = false },
-                        title = { Text("Добавить конфигурацию", color = palette.textPrimary, fontWeight = FontWeight.SemiBold) },
-                        text = {
-                            OutlinedTextField(
-                                value = dialogInput,
-                                onValueChange = { dialogInput = it },
-                                placeholder = { Text("https://... или vless://...", color = palette.textSecondary) },
-                                singleLine = true,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.fillMaxWidth()
+                        containerColor = palette.surface,
+                        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
+                                .padding(bottom = 28.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Text(
+                                text = "Добавить",
+                                color = palette.textPrimary,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
-                        },
-                        confirmButton = {
-                            TextButton(onClick = { importText(dialogInput); dialogInput = ""; showAddDialog = false }) {
-                                Text("Добавить", color = accent, fontWeight = FontWeight.SemiBold)
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = dialogInput,
+                                    onValueChange = { dialogInput = it },
+                                    placeholder = { Text("Вставьте ссылку", color = palette.textSecondary, fontSize = 14.sp) },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedContainerColor = palette.bg,
+                                        unfocusedContainerColor = palette.bg,
+                                        focusedBorderColor = accent,
+                                        unfocusedBorderColor = palette.stroke,
+                                        focusedTextColor = palette.textPrimary,
+                                        unfocusedTextColor = palette.textPrimary
+                                    ),
+                                    modifier = Modifier.weight(1f)
+                                )
+
+                                Surface(
+                                    onClick = { clipboard.getText()?.text?.let { dialogInput = it } },
+                                    color = palette.bg,
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .size(50.dp)
+                                        .border(1.dp, palette.stroke, RoundedCornerShape(14.dp))
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.ContentPaste, contentDescription = "Вставить", tint = palette.textSecondary, modifier = Modifier.size(20.dp))
+                                    }
+                                }
+
+                                Surface(
+                                    onClick = { filePickerLauncher.launch("*/*") },
+                                    color = palette.bg,
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .size(50.dp)
+                                        .border(1.dp, palette.stroke, RoundedCornerShape(14.dp))
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.FolderOpen, contentDescription = "Файл", tint = palette.textSecondary, modifier = Modifier.size(20.dp))
+                                    }
+                                }
+
+                                Surface(
+                                    onClick = { startQrScan(fillDialogOnly = false) },
+                                    color = palette.bg,
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .size(50.dp)
+                                        .border(1.dp, palette.stroke, RoundedCornerShape(14.dp))
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.QrCodeScanner, contentDescription = "QR-код", tint = palette.textSecondary, modifier = Modifier.size(20.dp))
+                                    }
+                                }
                             }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = { showAddDialog = false }) { Text("Отмена", color = palette.textSecondary) }
+
+                            Button(
+                                onClick = {
+                                    if (dialogInput.isNotBlank()) {
+                                        importText(dialogInput)
+                                        dialogInput = ""
+                                        showAddDialog = false
+                                    }
+                                },
+                                enabled = dialogInput.isNotBlank(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = accent,
+                                    contentColor = palette.bg,
+                                    disabledContainerColor = palette.bg,
+                                    disabledContentColor = palette.textSecondary
+                                ),
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                            ) {
+                                Text("Добавить", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                            }
+
+                            TextButton(
+                                onClick = { showAddDialog = false },
+                                modifier = Modifier.align(Alignment.CenterHorizontally)
+                            ) {
+                                Text("Отмена", color = palette.textSecondary, fontSize = 14.sp)
+                            }
                         }
-                    )
+                    }
                 }
             }
         }
@@ -427,7 +552,8 @@ fun HomeTabScreen(
     onPingAll: () -> Unit,
     onTogglePower: () -> Unit,
     onShowAdd: () -> Unit,
-    onPaste: () -> Unit
+    onPaste: () -> Unit,
+    onScanQr: () -> Unit
 ) {
     val ctx = LocalContext.current
     val palette = LocalAppColors.current
@@ -486,12 +612,15 @@ fun HomeTabScreen(
                             IconButton(onClick = onPaste, modifier = Modifier.size(36.dp)) {
                                 Icon(Icons.Default.ContentPaste, contentDescription = "Вставить", tint = accent, modifier = Modifier.size(17.dp))
                             }
+                            IconButton(onClick = onScanQr, modifier = Modifier.size(36.dp)) {
+                                Icon(Icons.Default.QrCodeScanner, contentDescription = "QR-код", tint = accent, modifier = Modifier.size(17.dp))
+                            }
                         }
                     }
                 }
             }
         }
-        
+
         item {
             val timeStr = String.format(Locale.US, "%02d:%02d:%02d", elapsedSec / 3600, (elapsedSec % 3600) / 60, elapsedSec % 60)
             Row(
@@ -570,9 +699,9 @@ fun HomeTabScreen(
                     fontSize = 12.sp
                 )
             }
-         }
-                 
-                item {
+        }
+
+        item {
             if (displayedServers.isEmpty() && activeSub == null) {
                 Column(
                     modifier = Modifier
@@ -629,6 +758,18 @@ fun HomeTabScreen(
                             Icon(Icons.Default.ContentPaste, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(17.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Вставить", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        }
+                        Surface(
+                            onClick = onScanQr,
+                            color = palette.surface,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .size(48.dp)
+                                .border(1.dp, palette.stroke, RoundedCornerShape(16.dp))
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.QrCodeScanner, contentDescription = "QR-код", tint = palette.textSecondary, modifier = Modifier.size(20.dp))
+                            }
                         }
                     }
                 }
@@ -740,7 +881,8 @@ fun HomeTabScreen(
                                         Text("Поддержка", color = palette.textPrimary, fontSize = 12.sp)
                                     }
                                 }
-                                                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     displayedServers.forEach { srv ->
                                         val isSel = srv.id == selected?.id
                                         Row(
@@ -775,6 +917,7 @@ fun HomeTabScreen(
                                                     fontSize = 11.sp
                                                 )
                                             }
+                                                
                                             srv.pingMs?.let { ms ->
                                                 if (ms > 0) {
                                                     Text(

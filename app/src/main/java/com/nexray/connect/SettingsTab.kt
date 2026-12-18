@@ -11,7 +11,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -33,17 +32,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val SettingsCardGray = Color(0xFF22252E)
-private val SettingsInnerGray = Color(0xFF1A1D24)
-private val SettingsBorderLight = Color.White.copy(alpha = 0.08f)
-private val SettingsTextPrimary = Color(0xFFF1F3F9)
-private val SettingsTextSecondary = Color(0xFF9AA0B2)
-
 @Composable
 fun SettingsTabScreen(
     accent: Color,
-    themeKey: String,
-    onThemeChange: (String) -> Unit,
+    themeMode: String,
+    onThemeModeChange: (String) -> Unit,
     bypassRu: Boolean,
     onBypassRuChange: (Boolean) -> Unit,
     bypassLan: Boolean,
@@ -56,9 +49,10 @@ fun SettingsTabScreen(
     onDnsModeChange: (String) -> Unit,
     onClearAll: () -> Unit
 ) {
-    val ctx = LocalContext.current
+        val ctx = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
+    val palette = LocalAppColors.current
     val hwid = remember { NexRayStore.getHwid(ctx) }
 
     var autoBoot by remember { mutableStateOf(NexRayStore.getBool(ctx, "auto_boot", false)) }
@@ -97,51 +91,61 @@ fun SettingsTabScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Spacer(Modifier.height(14.dp))
-        Text("Настройки", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = SettingsTextPrimary)
+        Text("Настройки", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
 
         SectionLabel("ОФОРМЛЕНИЕ")
         Card(
-            colors = CardDefaults.cardColors(containerColor = SettingsCardGray),
+            colors = CardDefaults.cardColors(containerColor = palette.surface),
             shape = RoundedCornerShape(22.dp),
-            modifier = Modifier.border(1.dp, SettingsBorderLight, RoundedCornerShape(22.dp))
+            modifier = Modifier.border(1.dp, palette.stroke, RoundedCornerShape(22.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconBadge(Icons.Default.Palette, accent)
+                    IconBadge(if (themeMode == "light") Icons.Default.LightMode else Icons.Default.DarkMode, accent)
                     Spacer(Modifier.width(12.dp))
-                    Text("Акцентный цвет", color = SettingsTextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text("Тема оформления", color = palette.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf(
-                        Triple("blue", "Сапфир", Color(0xFF3B82F6)),
-                        Triple("emerald", "Изумруд", Color(0xFF10B981)),
-                        Triple("violet", "Индиго", Color(0xFF8B5CF6)),
-                        Triple("white", "Белый", Color(0xE6FFFFFF))
-                    ).forEach { (key, label, col) ->
-                        val isSelected = themeKey == key
+                        Triple("light", "Светлая", Icons.Default.LightMode),
+                        Triple("dark", "Тёмная", Icons.Default.DarkMode)
+                    ).forEach { (mode, label, icon) ->
+                        val isSelected = themeMode == mode
                         FilterChip(
                             selected = isSelected,
-                            onClick = { onThemeChange(key) },
+                            onClick = { onThemeModeChange(mode) },
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = col.copy(alpha = 0.2f),
-                                selectedLabelColor = SettingsTextPrimary,
-                                containerColor = SettingsInnerGray,
-                                labelColor = SettingsTextSecondary
+                                selectedContainerColor = accent.copy(alpha = 0.16f),
+                                selectedLabelColor = palette.textPrimary,
+                                containerColor = palette.bg,
+                                labelColor = palette.textSecondary
                             ),
-                            label = { Text(label, fontSize = 10.sp, maxLines = 1, softWrap = false) },
-                            leadingIcon = { Box(Modifier.size(8.dp).clip(CircleShape).background(col)) },
+                            label = {
+                                Text(
+                                    label,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    icon,
+                                    contentDescription = null,
+                                    tint = if (isSelected) accent else palette.textSecondary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
                             modifier = Modifier.weight(1f)
                         )
                     }
                 }
             }
         }
-        
-        SectionLabel("СОЕДИНЕНИЕ И ШТОРКА")
+                SectionLabel("СОЕДИНЕНИЕ И ШТОРКА")
         Card(
-            colors = CardDefaults.cardColors(containerColor = SettingsCardGray),
+            colors = CardDefaults.cardColors(containerColor = palette.surface),
             shape = RoundedCornerShape(22.dp),
-            modifier = Modifier.border(1.dp, SettingsBorderLight, RoundedCornerShape(22.dp))
+            modifier = Modifier.border(1.dp, palette.stroke, RoundedCornerShape(22.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
@@ -163,46 +167,46 @@ fun SettingsTabScreen(
                     IconBadge(Icons.Default.NotificationsActive, accent)
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Добавить NexRay в шторку", color = SettingsTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        Text(tileMsg.ifEmpty { "Включение и выключение без открытия приложения" }, color = if (tileMsg.isNotEmpty()) accent else SettingsTextSecondary, fontSize = 12.sp)
+                        Text("Добавить NexRay в шторку", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text(tileMsg.ifEmpty { "Включение и выключение без открытия приложения" }, color = if (tileMsg.isNotEmpty()) accent else palette.textSecondary, fontSize = 12.sp)
                     }
                     Icon(Icons.Default.AddCircleOutline, contentDescription = null, tint = accent)
                 }
-                HorizontalDivider(color = SettingsBorderLight)
+                HorizontalDivider(color = palette.stroke)
                 BadgeSwitchRow(Icons.Default.Bolt, accent, "Автоподключение", "Подключаться при запуске приложения", autoConnect, onAutoConnectChange)
-                HorizontalDivider(color = SettingsBorderLight)
+                HorizontalDivider(color = palette.stroke)
                 BadgeSwitchRow(Icons.Default.PowerSettingsNew, accent, "Автоподключение при загрузке", "Подключаться после включения устройства", autoBoot) {
                     autoBoot = it; NexRayStore.setBool(ctx, "auto_boot", it)
                 }
-                HorizontalDivider(color = SettingsBorderLight)
+                HorizontalDivider(color = palette.stroke)
                 BadgeSwitchRow(Icons.Default.Sync, accent, "Автообновление подписки", "Обновлять серверы при открытии NexRay", autoUpdateSub, onAutoUpdateChange)
-                HorizontalDivider(color = SettingsBorderLight)
+                HorizontalDivider(color = palette.stroke)
                 BadgeSwitchRow(Icons.Default.Public, accent, "Обход сайтов РФ (.ru / .рф)", "Банки и Госуслуги работают напрямую", bypassRu, onBypassRuChange)
-                HorizontalDivider(color = SettingsBorderLight)
+                HorizontalDivider(color = palette.stroke)
                 BadgeSwitchRow(Icons.Default.Router, accent, "Разрешить LAN подключения", "Исключить локальную сеть из туннеля", bypassLan, onBypassLanChange)
             }
         }
                 SectionLabel("ТУННЕЛЬ И ЯДРО XRAY")
         Card(
-            colors = CardDefaults.cardColors(containerColor = SettingsCardGray),
+            colors = CardDefaults.cardColors(containerColor = palette.surface),
             shape = RoundedCornerShape(22.dp),
-            modifier = Modifier.border(1.dp, SettingsBorderLight, RoundedCornerShape(22.dp))
+            modifier = Modifier.border(1.dp, palette.stroke, RoundedCornerShape(22.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 BadgeSwitchRow(Icons.Default.BatteryChargingFull, accent, "Держать устройство активным", "Удерживать WakeLock (нужно на Xiaomi/HyperOS)", wakeLock) {
                     wakeLock = it; NexRayStore.setBool(ctx, "wake_lock", it)
                 }
-                HorizontalDivider(color = SettingsBorderLight)
+                HorizontalDivider(color = palette.stroke)
 
                 BadgeSwitchRow(Icons.Default.Tune, accent, "Фрагментация пакетов", "Обход DPI через фрагментацию пакетов", useFragment) {
                     useFragment = it; NexRayStore.setBool(ctx, "use_fragment", it)
                 }
                 if (useFragment) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(SettingsInnerGray).padding(12.dp),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(palette.bg).padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Packets", color = SettingsTextSecondary, fontSize = 12.sp)
+                        Text("Packets", color = palette.textSecondary, fontSize = 12.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             listOf("tlshello", "1-3", "1-2").forEach { pkt ->
                                 FilterChip(
@@ -210,7 +214,7 @@ fun SettingsTabScreen(
                                     onClick = { fragPackets = pkt; NexRayStore.setStr(ctx, "frag_packets", pkt) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = accent.copy(alpha = 0.22f),
-                                        selectedLabelColor = SettingsTextPrimary
+                                        selectedLabelColor = palette.textPrimary
                                     ),
                                     label = { Text(pkt, fontSize = 12.sp) },
                                     modifier = Modifier.weight(1f)
@@ -240,13 +244,13 @@ fun SettingsTabScreen(
                         }
                     }
                 }
-                                HorizontalDivider(color = SettingsBorderLight)
+                                HorizontalDivider(color = palette.stroke)
                 BadgeSwitchRow(Icons.Default.Hub, accent, "Мультиплексирование (Mux)", "Объединение соединений в один канал", useMux) {
                     useMux = it; NexRayStore.setBool(ctx, "use_mux", it)
                 }
                 if (useMux) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(SettingsInnerGray).padding(12.dp),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(palette.bg).padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
@@ -273,7 +277,7 @@ fun SettingsTabScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         }
-                        Text("XUDP Proxy UDP443", color = SettingsTextSecondary, fontSize = 12.sp)
+                        Text("XUDP Proxy UDP443", color = palette.textSecondary, fontSize = 12.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             listOf("reject", "allow", "skip").forEach { mode ->
                                 FilterChip(
@@ -281,7 +285,7 @@ fun SettingsTabScreen(
                                     onClick = { muxUdp443 = mode; NexRayStore.setStr(ctx, "mux_udp443", mode) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = accent.copy(alpha = 0.22f),
-                                        selectedLabelColor = SettingsTextPrimary
+                                        selectedLabelColor = palette.textPrimary
                                     ),
                                     label = { Text(mode, fontSize = 12.sp) },
                                     modifier = Modifier.weight(1f)
@@ -291,16 +295,16 @@ fun SettingsTabScreen(
                     }
                 }
 
-                HorizontalDivider(color = SettingsBorderLight)
+                HorizontalDivider(color = palette.stroke)
                 BadgeSwitchRow(Icons.Default.AltRoute, accent, "Маршрутизация по домену (routeOnly)", "Использовать SNI/Host только для выбора маршрута", routeOnly) {
                     routeOnly = it; NexRayStore.setBool(ctx, "route_only", it)
                 }
-                HorizontalDivider(color = SettingsBorderLight)
+                HorizontalDivider(color = palette.stroke)
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconBadge(Icons.Default.Dns, accent)
                     Spacer(Modifier.width(12.dp))
-                    Text("Тип IP", color = SettingsTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Text("Тип IP", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf("ipv4" to "IPv4", "ipv6" to "IPv6", "auto" to "Авто").forEach { (k, label) ->
@@ -309,7 +313,7 @@ fun SettingsTabScreen(
                             onClick = { ipMode = k; NexRayStore.setStr(ctx, "ip_mode", k) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = accent.copy(alpha = 0.22f),
-                                selectedLabelColor = SettingsTextPrimary
+                                selectedLabelColor = palette.textPrimary
                             ),
                             label = { Text(label, fontSize = 12.sp) },
                             modifier = Modifier.weight(1f)
@@ -317,13 +321,13 @@ fun SettingsTabScreen(
                     }
                 }
 
-                HorizontalDivider(color = SettingsBorderLight)
+                HorizontalDivider(color = palette.stroke)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconBadge(Icons.Default.Speed, accent)
                     Spacer(Modifier.width(12.dp))
                     Column {
-                        Text("MTU туннеля: $mtuVal", color = SettingsTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        Text("Применяется после переподключения", color = SettingsTextSecondary, fontSize = 11.sp)
+                        Text("MTU туннеля: $mtuVal", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text("Применяется после переподключения", color = palette.textSecondary, fontSize = 11.sp)
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
@@ -333,7 +337,7 @@ fun SettingsTabScreen(
                             onClick = { mtuVal = v; NexRayStore.setInt(ctx, "mtu_val", v) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = accent.copy(alpha = 0.22f),
-                                selectedLabelColor = SettingsTextPrimary
+                                selectedLabelColor = palette.textPrimary
                             ),
                             label = { Text(lbl, fontSize = 11.sp) },
                             modifier = Modifier.weight(1f)
@@ -347,9 +351,9 @@ fun SettingsTabScreen(
         }
                 SectionLabel("DNS СЕРВЕРЫ")
         Card(
-            colors = CardDefaults.cardColors(containerColor = SettingsCardGray),
+            colors = CardDefaults.cardColors(containerColor = palette.surface),
             shape = RoundedCornerShape(22.dp),
-            modifier = Modifier.border(1.dp, SettingsBorderLight, RoundedCornerShape(22.dp))
+            modifier = Modifier.border(1.dp, palette.stroke, RoundedCornerShape(22.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf(
@@ -373,8 +377,8 @@ fun SettingsTabScreen(
                         }, colors = RadioButtonDefaults.colors(selectedColor = accent))
                         Spacer(Modifier.width(8.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(title, color = SettingsTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Text(sub, color = SettingsTextSecondary, fontSize = 12.sp)
+                            Text(title, color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text(sub, color = palette.textSecondary, fontSize = 12.sp)
                         }
                         if (key == "custom") Icon(Icons.Default.Edit, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
                     }
@@ -383,43 +387,43 @@ fun SettingsTabScreen(
         }
                 SectionLabel("ПРОКСИ И БЕЗОПАСНОСТЬ ПОРТОВ")
         Card(
-            colors = CardDefaults.cardColors(containerColor = SettingsCardGray),
+            colors = CardDefaults.cardColors(containerColor = palette.surface),
             shape = RoundedCornerShape(22.dp),
-            modifier = Modifier.border(1.dp, SettingsBorderLight, RoundedCornerShape(22.dp))
+            modifier = Modifier.border(1.dp, palette.stroke, RoundedCornerShape(22.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 BadgeSwitchRow(Icons.Default.VisibilityOff, accent, "Скрыть значок (proxy-only)", "Локальный SOCKS5/HTTP без системного VPN", proxyOnly) {
                     proxyOnly = it; NexRayStore.setBool(ctx, "proxy_only", it)
                 }
-                HorizontalDivider(color = SettingsBorderLight)
+                HorizontalDivider(color = palette.stroke)
                 BadgeSwitchRow(Icons.Default.Block, accent, "Блокировать UDP", "Отключить UDP-трафик и QUIC", blockUdp) {
                     blockUdp = it; NexRayStore.setBool(ctx, "block_udp", it)
                 }
-                HorizontalDivider(color = SettingsBorderLight)
+                HorizontalDivider(color = palette.stroke)
                 BadgeSwitchRow(Icons.Default.Lock, accent, "SOCKS5 авторизация", "Защита локального прокси 127.0.0.1", socksAuth) {
                     socksAuth = it; NexRayStore.setBool(ctx, "socks_auth", it)
                 }
-                HorizontalDivider(color = SettingsBorderLight)
+                HorizontalDivider(color = palette.stroke)
                 BadgeSwitchRow(Icons.Default.Https, accent, "HTTP-прокси авторизация", "Защитить HTTP-прокси тем же паролем", httpAuth) {
                     httpAuth = it; NexRayStore.setBool(ctx, "http_auth", it)
                 }
 
                 if (socksAuth || httpAuth || proxyOnly) {
-                    HorizontalDivider(color = SettingsBorderLight)
+                    HorizontalDivider(color = palette.stroke)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Логин: $socksUser", color = SettingsTextPrimary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        Text("Логин: $socksUser", color = palette.textPrimary, fontSize = 12.sp, modifier = Modifier.weight(1f))
                         IconButton(onClick = { clipboard.setText(AnnotatedString(socksUser)) }, modifier = Modifier.size(28.dp)) {
                             Icon(Icons.Default.ContentCopy, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Пароль: $socksPass", color = SettingsTextPrimary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        Text("Пароль: $socksPass", color = palette.textPrimary, fontSize = 12.sp, modifier = Modifier.weight(1f))
                         IconButton(onClick = { clipboard.setText(AnnotatedString(socksPass)) }, modifier = Modifier.size(28.dp)) {
                             Icon(Icons.Default.ContentCopy, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Адрес: 127.0.0.1  •  Порт:", color = SettingsTextPrimary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        Text("Адрес: 127.0.0.1  •  Порт:", color = palette.textPrimary, fontSize = 12.sp, modifier = Modifier.weight(1f))
                         OutlinedTextField(
                             value = socksPort,
                             onValueChange = { v ->
@@ -445,19 +449,19 @@ fun SettingsTabScreen(
         }
                 SectionLabel("ДИАГНОСТИКА И УСТРОЙСТВО")
         Card(
-            colors = CardDefaults.cardColors(containerColor = SettingsCardGray),
+            colors = CardDefaults.cardColors(containerColor = palette.surface),
             shape = RoundedCornerShape(22.dp),
-            modifier = Modifier.border(1.dp, SettingsBorderLight, RoundedCornerShape(22.dp))
+            modifier = Modifier.border(1.dp, palette.stroke, RoundedCornerShape(22.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     IconBadge(Icons.Default.Language, accent)
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Проверить текущий IP", color = SettingsTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text("Проверить текущий IP", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         Text(
                             text = if (ipResult.isNotEmpty()) ipResult else "Нажмите для проверки через HTTPS",
-                            color = if (ipResult.isNotEmpty()) Color(0xFF34D399) else SettingsTextSecondary,
+                            color = if (ipResult.isNotEmpty()) Color(0xFF34D399) else palette.textSecondary,
                             fontSize = 12.sp
                         )
                     }
@@ -472,12 +476,12 @@ fun SettingsTabScreen(
                         enabled = !checkingIp,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = accent,
-                            contentColor = if (themeKey == "white") Color(0xFF181A20) else Color.White
+                            contentColor = palette.bg
                         ),
                         shape = RoundedCornerShape(14.dp)
                     ) { Text(if (checkingIp) "..." else "Узнать", fontWeight = FontWeight.SemiBold) }
                 }
-                HorizontalDivider(color = SettingsBorderLight)
+                HorizontalDivider(color = palette.stroke)
                 Row(
                     modifier = Modifier.fillMaxWidth().clickable { clipboard.setText(AnnotatedString(hwid)) },
                     verticalAlignment = Alignment.CenterVertically
@@ -485,12 +489,12 @@ fun SettingsTabScreen(
                     IconBadge(Icons.Default.Fingerprint, accent)
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("HWID устройства", color = SettingsTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        Text(hwid, color = SettingsTextSecondary, fontSize = 12.sp)
+                        Text("HWID устройства", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text(hwid, color = palette.textSecondary, fontSize = 12.sp)
                     }
-                    Icon(Icons.Default.ContentCopy, contentDescription = null, tint = SettingsTextSecondary, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.ContentCopy, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(18.dp))
                 }
-                HorizontalDivider(color = SettingsBorderLight)
+                HorizontalDivider(color = palette.stroke)
                 Row(
                     modifier = Modifier.fillMaxWidth().clickable {
                         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me"))) }
@@ -500,10 +504,10 @@ fun SettingsTabScreen(
                     IconBadge(Icons.Default.Groups, accent)
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Сообщество NexRay", color = SettingsTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                        Text("Новости, обновления и обсуждение в Telegram", color = SettingsTextSecondary, fontSize = 12.sp)
+                        Text("Сообщество NexRay", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text("Новости, обновления и обсуждение в Telegram", color = palette.textSecondary, fontSize = 12.sp)
                     }
-                    Icon(Icons.Default.OpenInNew, contentDescription = null, tint = SettingsTextSecondary, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.OpenInNew, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -513,15 +517,14 @@ fun SettingsTabScreen(
             Spacer(Modifier.width(8.dp))
             Text("Сбросить все серверы и подписки", color = Color(0xFFEF5350))
         }
-        Text("NexRay v1.0.0  •  Ядро Xray-core", color = SettingsTextSecondary, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Text("NexRay v1.0.0  •  Ядро Xray-core", color = palette.textSecondary, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
         Spacer(Modifier.height(98.dp))
-    }
-
-    if (showCustomDnsDialog) {
+        }
+            if (showCustomDnsDialog) {
         AlertDialog(
-            containerColor = SettingsCardGray,
+            containerColor = palette.surface,
             onDismissRequest = { showCustomDnsDialog = false },
-            title = { Text("Свой DNS (через запятую)", color = SettingsTextPrimary) },
+            title = { Text("Свой DNS (через запятую)", color = palette.textPrimary) },
             text = { OutlinedTextField(value = tempInput, onValueChange = { tempInput = it }, singleLine = true, shape = RoundedCornerShape(14.dp)) },
             confirmButton = {
                 TextButton(onClick = {
@@ -536,9 +539,9 @@ fun SettingsTabScreen(
 
     if (showCustomMtuDialog) {
         AlertDialog(
-            containerColor = SettingsCardGray,
+            containerColor = palette.surface,
             onDismissRequest = { showCustomMtuDialog = false },
-            title = { Text("Свой MTU (1280–1500)", color = SettingsTextPrimary) },
+            title = { Text("Свой MTU (1280–1500)", color = palette.textPrimary) },
             text = { OutlinedTextField(value = tempInput, onValueChange = { tempInput = it.filter { c -> c.isDigit() } }, singleLine = true, shape = RoundedCornerShape(14.dp)) },
             confirmButton = {
                 TextButton(onClick = {
@@ -553,7 +556,8 @@ fun SettingsTabScreen(
 
 @Composable
 private fun SectionLabel(text: String) {
-    Text(text, color = SettingsTextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+    val palette = LocalAppColors.current
+    Text(text, color = palette.textSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
 }
 
 @Composable
@@ -568,22 +572,23 @@ private fun IconBadge(icon: ImageVector, accent: Color) {
 
 @Composable
 private fun BadgeSwitchRow(icon: ImageVector, accent: Color, title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val palette = LocalAppColors.current
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconBadge(icon, accent)
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, color = SettingsTextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            Text(subtitle, color = SettingsTextSecondary, fontSize = 12.sp)
+            Text(title, color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(subtitle, color = palette.textSecondary, fontSize = 12.sp)
         }
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color(0xFF181A20),
+                checkedThumbColor = palette.bg,
                 checkedTrackColor = accent,
-                uncheckedThumbColor = SettingsTextSecondary,
-                uncheckedTrackColor = SettingsInnerGray,
-                uncheckedBorderColor = SettingsBorderLight
+                uncheckedThumbColor = palette.textSecondary,
+                uncheckedTrackColor = palette.bg,
+                uncheckedBorderColor = palette.stroke
             )
         )
     }

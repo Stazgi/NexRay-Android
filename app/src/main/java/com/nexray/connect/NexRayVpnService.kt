@@ -27,6 +27,64 @@ class NexRayVpnService : VpnService() {
         const val ACTION_START = "com.nexray.connect.START"
         const val ACTION_STOP = "com.nexray.connect.STOP"
         var isRunning = false
+
+        fun buildSingleOutboundJson(urlStr: String): String? {
+            return try {
+                val uri = URI(urlStr.trim())
+                val uuid = uri.userInfo ?: return null
+                val host = uri.host ?: return null
+                val port = if (uri.port != -1) uri.port else 443
+
+                val query = mutableMapOf<String, String>()
+                uri.rawQuery?.split("&")?.forEach { pair ->
+                    val parts = pair.split("=", limit = 2)
+                    if (parts.size == 2) query[parts.first()] = URLDecoder.decode(parts.last(), "UTF-8")
+                }
+
+                val network = query["type"] ?: "tcp"
+                val security = query["security"] ?: "none"
+                val sni = query["sni"] ?: host
+                val fp = query["fp"] ?: "chrome"
+                val pbk = query["pbk"] ?: ""
+                val sid = query["sid"] ?: ""
+                val flow = query["flow"] ?: ""
+
+                val stream = JSONObject().put("network", network).put("security", security)
+                if (security == "reality") {
+                    stream.put("realitySettings", JSONObject()
+                        .put("show", false).put("fingerprint", fp).put("serverName", sni)
+                        .put("publicKey", pbk).put("shortId", sid))
+                } else if (security == "tls") {
+                    stream.put("tlsSettings", JSONObject().put("serverName", sni).put("fingerprint", fp))
+                }
+
+                if (network == "ws") {
+                    stream.put("wsSettings", JSONObject()
+                        .put("path", query["path"] ?: "/")
+                        .put("headers", JSONObject().put("Host", query["host"] ?: sni)))
+                } else if (network == "grpc") {
+                    stream.put("grpcSettings", JSONObject().put("serviceName", query["serviceName"] ?: ""))
+                }
+
+                val user = JSONObject().put("id", uuid).put("encryption", "none")
+                if (flow.isNotEmpty()) user.put("flow", flow)
+
+                val proxyOutbound = JSONObject()
+                    .put("tag", "proxy")
+                    .put("protocol", "vless")
+                    .put("settings", JSONObject().put("vnext", JSONArray().put(
+                        JSONObject().put("address", host).put("port", port).put("users", JSONArray().put(user))
+                    )))
+                    .put("streamSettings", stream)
+
+                JSONObject()
+                    .put("log", JSONObject().put("loglevel", "none"))
+                    .put("outbounds", JSONArray().put(proxyOutbound))
+                    .toString()
+            } catch (_: Exception) {
+                null
+            }
+        }
     }
 
     private var vpnInterface: ParcelFileDescriptor? = null
@@ -44,8 +102,7 @@ class NexRayVpnService : VpnService() {
         Thread { startVpn(vlessUrl) }.start()
         return START_STICKY
     }
-
-    private fun startForegroundNotification() {
+        private fun startForegroundNotification() {
         val channelId = "nexray_vpn"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(channelId, "NexRay Tunnel", NotificationManager.IMPORTANCE_LOW)
@@ -63,7 +120,8 @@ class NexRayVpnService : VpnService() {
             startForeground(1, notif)
         }
     }
-        private fun startVpn(vlessUrl: String) {
+
+    private fun startVpn(vlessUrl: String) {
         try {
             val ctx = applicationContext
             val useWakeLock = NexRayStore.getBool(ctx, "wake_lock", false)
@@ -123,7 +181,21 @@ class NexRayVpnService : VpnService() {
             }
 
             dnsList.forEach { d -> runCatching { builder.addDnsServer(d) } }
-            runCatching { builder.addDisallowedApplication(packageName) }
+
+            val appMode = NexRayStore.getStr(ctx, "app_route_mode", "all")
+            val selectedApps = NexRayStore.getSelectedApps(ctx)
+            if (appMode == "include" && selectedApps.isNotEmpty()) {
+                selectedApps.filter { it != packageName }.forEach { pkg ->
+                    runCatching { builder.addAllowedApplication(pkg) }
+                }
+            } else {
+                runCatching { builder.addDisallowedApplication(packageName) }
+                if (appMode == "exclude") {
+                    selectedApps.forEach { pkg ->
+                        runCatching { builder.addDisallowedApplication(pkg) }
+                    }
+                }
+            }
 
             val pfd = builder.establish() ?: run {
                 stopVpn()
@@ -156,7 +228,8 @@ class NexRayVpnService : VpnService() {
             stopVpn()
         }
     }
-         private fun resolveDnsServers(ctx: Context): List<String> {
+
+    private fun resolveDnsServers(ctx: Context): List<String> {
         return when (NexRayStore.getStr(ctx, "dns_mode", "cf_google")) {
             "cloudflare" -> listOf("1.1.1.1", "1.0.0.1")
             "google" -> listOf("8.8.8.8", "8.8.4.4")
@@ -183,8 +256,7 @@ class NexRayVpnService : VpnService() {
         runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
         stopSelf()
     }
-
-    private fun buildLocalInbounds(
+        private fun buildLocalInbounds(
         socksPort: Int,
         socksAuth: Boolean,
         httpAuth: Boolean,
@@ -218,7 +290,45 @@ class NexRayVpnService : VpnService() {
             .put(JSONObject().put("tag", "http").put("port", socksPort + 1).put("listen", "127.0.0.1")
                 .put("protocol", "http").put("settings", httpSettings).put("sniffing", sniffing))
     }
-        private fun buildXrayConfig(urlStr: String): String? {
+
+    private fun buildRoutingRules(ctx: Context, bypassRu: Boolean, bypassLan: Boolean): JSONArray {
+        val rules = JSONArray()
+        val ipRegex = Regex("""^\d{1,3}(\.\d{1,3}){3}(/\d{1,2})?$""")
+
+        NexRayStore.getCustomRules(ctx).forEach { (pattern, action) ->
+            val targetTag = when (action) {
+                "block" -> "block"
+                "proxy" -> "proxy"
+                else -> "direct"
+            }
+            val rule = JSONObject().put("type", "field").put("outboundTag", targetTag)
+            if (ipRegex.matches(pattern)) {
+                rule.put("ip", JSONArray().put(pattern))
+            } else {
+                val cleanDomain = pattern.removePrefix("http://").removePrefix("https://").substringBefore("/")
+                rule.put("domain", JSONArray().put("domain:$cleanDomain"))
+            }
+            rules.put(rule)
+        }
+
+        if (bypassLan) {
+            rules.put(
+                JSONObject().put("type", "field")
+                    .put("ip", JSONArray().put("10.0.0.0/8").put("172.16.0.0/12").put("192.168.0.0/16"))
+                    .put("outboundTag", "direct")
+            )
+        }
+        if (bypassRu) {
+            rules.put(
+                JSONObject().put("type", "field")
+                    .put("domain", JSONArray().put("regexp:.*\\.ru$").put("regexp:.*\\.xn--p1ai$"))
+                    .put("outboundTag", "direct")
+            )
+        }
+        return rules
+    }
+
+    private fun buildXrayConfig(urlStr: String): String? {
         return try {
             val ctx = applicationContext
             val bypassRu = NexRayStore.getBool(ctx, "bypass_ru", true)
@@ -234,6 +344,7 @@ class NexRayVpnService : VpnService() {
             val socksPass = NexRayStore.getSocksPass(ctx)
 
             val inbounds = buildLocalInbounds(socksPort, socksAuth, httpAuth, socksUser, socksPass, blockUdp, routeOnly)
+            val customRules = buildRoutingRules(ctx, bypassRu, bypassLan)
 
             val trimmed = urlStr.trim()
             if (trimmed.startsWith("{")) {
@@ -243,10 +354,28 @@ class NexRayVpnService : VpnService() {
                 if (!root.has("log")) {
                     root.put("log", JSONObject().put("loglevel", "warning"))
                 }
+                val outboundsArr = root.optJSONArray("outbounds") ?: JSONArray()
+                var hasDirect = false
+                var hasBlock = false
+                for (i in 0 until outboundsArr.length()) {
+                    val t = outboundsArr.optJSONObject(i)?.optString("tag", "")
+                    if (t == "direct") hasDirect = true
+                    if (t == "block") hasBlock = true
+                }
+                if (!hasDirect) outboundsArr.put(JSONObject().put("tag", "direct").put("protocol", "freedom"))
+                if (!hasBlock) outboundsArr.put(JSONObject().put("tag", "block").put("protocol", "blackhole"))
+                root.put("outbounds", outboundsArr)
+
+                val routing = root.optJSONObject("routing") ?: JSONObject().put("domainStrategy", "AsIs")
+                val existingRules = routing.optJSONArray("rules") ?: JSONArray()
+                val mergedRules = JSONArray()
+                for (i in 0 until customRules.length()) mergedRules.put(customRules.get(i))
+                for (i in 0 until existingRules.length()) mergedRules.put(existingRules.get(i))
+                routing.put("rules", mergedRules)
+                root.put("routing", routing)
                 return root.toString()
             }
-
-            val uri = URI(trimmed)
+                        val uri = URI(trimmed)
             val uuid = uri.userInfo ?: return null
             val host = uri.host ?: return null
             val port = if (uri.port != -1) uri.port else 443
@@ -281,7 +410,7 @@ class NexRayVpnService : VpnService() {
             } else if (network == "grpc") {
                 stream.put("grpcSettings", JSONObject().put("serviceName", query["serviceName"] ?: ""))
             }
-                        if (useFragment) {
+            if (useFragment) {
                 stream.put("sockopt", JSONObject().put("dialerProxy", "fragment"))
             }
 
@@ -310,6 +439,7 @@ class NexRayVpnService : VpnService() {
             val outbounds = JSONArray()
                 .put(proxyOutbound)
                 .put(JSONObject().put("tag", "direct").put("protocol", "freedom"))
+                .put(JSONObject().put("tag", "block").put("protocol", "blackhole"))
 
             if (useFragment) {
                 val fragPackets = NexRayStore.getStr(ctx, "frag_packets", "tlshello")
@@ -337,27 +467,11 @@ class NexRayVpnService : VpnService() {
                 )
             }
 
-            val rules = JSONArray()
-            if (bypassLan) {
-                rules.put(
-                    JSONObject().put("type", "field")
-                        .put("ip", JSONArray().put("10.0.0.0/8").put("172.16.0.0/12").put("192.168.0.0/16"))
-                        .put("outboundTag", "direct")
-                )
-            }
-            if (bypassRu) {
-                rules.put(
-                    JSONObject().put("type", "field")
-                        .put("domain", JSONArray().put("regexp:.*\\.ru$").put("regexp:.*\\.xn--p1ai$"))
-                        .put("outboundTag", "direct")
-                )
-            }
-
             JSONObject()
                 .put("log", JSONObject().put("loglevel", "warning"))
                 .put("inbounds", inbounds)
                 .put("outbounds", outbounds)
-                .put("routing", JSONObject().put("domainStrategy", "AsIs").put("rules", rules))
+                .put("routing", JSONObject().put("domainStrategy", "AsIs").put("rules", customRules))
                 .toString()
         } catch (_: Exception) {
             null

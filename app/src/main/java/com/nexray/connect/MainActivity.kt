@@ -35,6 +35,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
+
 data class AppPalette(
     val isDark: Boolean,
     val bg: Color,
@@ -74,7 +75,7 @@ fun NexRayMainApp() {
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
 
-        var currentTab by remember { mutableIntStateOf(0) }
+    var currentTab by remember { mutableIntStateOf(0) }
     var themeMode by remember { mutableStateOf(NexRayStore.getThemeMode(ctx)) }
     val isDark = themeMode != "light"
 
@@ -239,7 +240,6 @@ fun NexRayMainApp() {
             elapsedSec = 0L; rxBytes = 0L; txBytes = 0L
         }
     }
-
         CompositionLocalProvider(LocalAppColors provides palette) {
         MaterialTheme(
             colorScheme = if (isDark) {
@@ -249,133 +249,135 @@ fun NexRayMainApp() {
             }
         ) {
             Box(modifier = Modifier.fillMaxSize().background(palette.bg)) {
-        when (currentTab) {
-            0 -> {
-                val activeSubTitle = subs.find { it.url == selected?.subUrl }?.title
-                    ?: subs.firstOrNull()?.title
-                    ?: ""
-                HomeTabScreen(
-                    accent = accent,
-                    isConnected = isConnected,
-                    isLoading = isLoading,
-                    selected = selected,
-                    subTitle = activeSubTitle,
-                    elapsedSec = elapsedSec,
-                    rxBytes = rxBytes,
-                    txBytes = txBytes,
-                    onTogglePower = { startOrStop() },
-                    onOpenServers = { currentTab = 1 },
-                    onShowAdd = { showAddDialog = true },
-                    onPaste = { clipboard.getText()?.text?.let { importText(it) } }
-                )
-            }
-            1 -> ServersTabScreen(
-                accent = accent,
-                subs = subs,
-                servers = servers,
-                selectedId = selected?.id,
-                onSelect = { selected = it; NexRayStore.setSelectedId(ctx, it.id) },
-                onDeleteServer = { srv ->
-                    servers = servers.filterNot { it.id == srv.id }
-                    if (selected?.id == srv.id) selected = servers.firstOrNull()
-                    NexRayStore.saveServers(ctx, servers)
-                },
-                onRefreshSub = { sub -> importText(sub.url) },
-                onDeleteSub = { sub ->
-                    subs = subs.filterNot { it.url == sub.url }
-                    NexRayStore.saveSubs(ctx, subs)
-                    servers = servers.filterNot { it.isFromSub && it.subUrl == sub.url }
-                    if (servers.none { it.id == selected?.id }) selected = servers.firstOrNull()
-                    NexRayStore.saveServers(ctx, servers)
-                },
-                onPingAll = { pingAll() },
-                onSortByPing = { servers = servers.sortedBy { if ((it.pingMs ?: -1) <= 0) 99999 else it.pingMs } },
-                onShowAddDialog = { showAddDialog = true },
-                onPasteClipboard = { clipboard.getText()?.text?.let { importText(it) } }
-            )
-            2 -> SettingsTabScreen(
-                accent = accent,
-                themeMode = themeMode,
-                onThemeModeChange = { themeMode = it; NexRayStore.setThemeMode(ctx, it) },        
-                bypassRu = bypassRu,
-                onBypassRuChange = { bypassRu = it; NexRayStore.setBool(ctx, "bypass_ru", it) },
-                bypassLan = bypassLan,
-                onBypassLanChange = { bypassLan = it; NexRayStore.setBool(ctx, "bypass_lan", it) },
-                autoUpdateSub = autoUpdateSub,
-                onAutoUpdateChange = { autoUpdateSub = it; NexRayStore.setBool(ctx, "auto_update_sub", it) },
-                autoConnect = autoConnect,
-                onAutoConnectChange = { autoConnect = it; NexRayStore.setBool(ctx, "auto_connect", it) },
-                dnsMode = dnsMode,
-                onDnsModeChange = { dnsMode = it; NexRayStore.setStr(ctx, "dns_mode", it) },
-                onClearAll = {
-                    subs = emptyList(); NexRayStore.saveSubs(ctx, emptyList())
-                    servers = emptyList(); selected = null; NexRayStore.saveServers(ctx, emptyList())
+                when (currentTab) {
+                    0 -> {
+                        val activeSubTitle = subs.find { it.url == selected?.subUrl }?.title
+                            ?: subs.firstOrNull()?.title
+                            ?: ""
+                        HomeTabScreen(
+                            accent = accent,
+                            isConnected = isConnected,
+                            isLoading = isLoading,
+                            selected = selected,
+                            subTitle = activeSubTitle,
+                            elapsedSec = elapsedSec,
+                            rxBytes = rxBytes,
+                            txBytes = txBytes,
+                            onTogglePower = { startOrStop() },
+                            onOpenServers = { currentTab = 1 },
+                            onShowAdd = { showAddDialog = true },
+                            onPaste = { clipboard.getText()?.text?.let { importText(it) } }
+                        )
+                    }
+                    1 -> ServersTabScreen(
+                        accent = accent,
+                        subs = subs,
+                        servers = servers,
+                        selectedId = selected?.id,
+                        onSelect = { selected = it; NexRayStore.setSelectedId(ctx, it.id) },
+                        onDeleteServer = { srv ->
+                            servers = servers.filterNot { it.id == srv.id }
+                            if (selected?.id == srv.id) selected = servers.firstOrNull()
+                            NexRayStore.saveServers(ctx, servers)
+                        },
+                        onRefreshSub = { sub -> importText(sub.url) },
+                        onDeleteSub = { sub ->
+                            subs = subs.filterNot { it.url == sub.url }
+                            NexRayStore.saveSubs(ctx, subs)
+                            servers = servers.filterNot { it.isFromSub && it.subUrl == sub.url }
+                            if (servers.none { it.id == selected?.id }) selected = servers.firstOrNull()
+                            NexRayStore.saveServers(ctx, servers)
+                        },
+                        onPingAll = { pingAll() },
+                        onSortByPing = { servers = servers.sortedBy { if ((it.pingMs ?: -1) <= 0) 99999 else it.pingMs } },
+                        onShowAddDialog = { showAddDialog = true },
+                        onPasteClipboard = { clipboard.getText()?.text?.let { importText(it) } }
+                    )
+                    2 -> SettingsTabScreen(
+                        accent = accent,
+                        themeMode = themeMode,
+                        onThemeModeChange = { themeMode = it; NexRayStore.setThemeMode(ctx, it) },
+                        bypassRu = bypassRu,
+                        onBypassRuChange = { bypassRu = it; NexRayStore.setBool(ctx, "bypass_ru", it) },
+                        bypassLan = bypassLan,
+                        onBypassLanChange = { bypassLan = it; NexRayStore.setBool(ctx, "bypass_lan", it) },
+                        autoUpdateSub = autoUpdateSub,
+                        onAutoUpdateChange = { autoUpdateSub = it; NexRayStore.setBool(ctx, "auto_update_sub", it) },
+                        autoConnect = autoConnect,
+                        onAutoConnectChange = { autoConnect = it; NexRayStore.setBool(ctx, "auto_connect", it) },
+                        dnsMode = dnsMode,
+                        onDnsModeChange = { dnsMode = it; NexRayStore.setStr(ctx, "dns_mode", it) },
+                        onClearAll = {
+                            subs = emptyList(); NexRayStore.saveSubs(ctx, emptyList())
+                            servers = emptyList(); selected = null; NexRayStore.saveServers(ctx, emptyList())
+                        }
+                    )
                 }
-            )
-        }
-        Surface(
-            color = NavGray,
-            shape = RoundedCornerShape(30.dp),
-            shadowElevation = 10.dp,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(horizontal = 24.dp, vertical = 14.dp)
-                .border(1.dp, StrokeLight, RoundedCornerShape(30.dp))
-                .fillMaxWidth()
-        ) {
-            Row(modifier = Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                val navItems = listOf(
-                    Triple(0, "Главная", Icons.Default.Home),
-                    Triple(1, "Серверы", Icons.Default.Dns),
-                    Triple(2, "Настройки", Icons.Default.Settings)
-                )
-                navItems.forEach { (idx, label, icon) ->
-                    val active = currentTab == idx
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(if (active) accent.copy(alpha = 0.22f) else Color.Transparent)
-                            .clickable { currentTab = idx }
-                            .padding(vertical = 11.dp)
-                    ) {
-                        Icon(icon, contentDescription = label, tint = if (active) accent else TextSecondary, modifier = Modifier.size(20.dp))
-                        if (active) {
-                            Spacer(Modifier.width(6.dp))
-                            Text(label, color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Surface(
+                    color = palette.nav,
+                    shape = RoundedCornerShape(30.dp),
+                    shadowElevation = 10.dp,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 24.dp, vertical = 14.dp)
+                        .border(1.dp, palette.stroke, RoundedCornerShape(30.dp))
+                        .fillMaxWidth()
+                ) {
+                    Row(modifier = Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val navItems = listOf(
+                            Triple(0, "Главная", Icons.Default.Home),
+                            Triple(1, "Серверы", Icons.Default.Dns),
+                            Triple(2, "Настройки", Icons.Default.Settings)
+                        )
+                        navItems.forEach { (idx, label, icon) ->
+                            val active = currentTab == idx
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(if (active) accent.copy(alpha = 0.22f) else Color.Transparent)
+                                    .clickable { currentTab = idx }
+                                    .padding(vertical = 11.dp)
+                            ) {
+                                Icon(icon, contentDescription = label, tint = if (active) accent else palette.textSecondary, modifier = Modifier.size(20.dp))
+                                if (active) {
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(label, color = accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
                         }
                     }
                 }
+
+                if (showAddDialog) {
+                    AlertDialog(
+                        containerColor = palette.surface,
+                        onDismissRequest = { showAddDialog = false },
+                        title = { Text("Добавить конфигурацию", color = palette.textPrimary) },
+                        text = {
+                            OutlinedTextField(
+                                value = dialogInput,
+                                onValueChange = { dialogInput = it },
+                                placeholder = { Text("https://... или vless://...", color = palette.textSecondary) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { importText(dialogInput); dialogInput = ""; showAddDialog = false }) {
+                                Text("Добавить", color = accent, fontWeight = FontWeight.Bold)
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showAddDialog = false }) { Text("Отмена", color = palette.textSecondary) }
+                        }
+                    )
+                }
             }
         }
-    }
-
-    if (showAddDialog) {
-        AlertDialog(
-            containerColor = SurfaceGray,
-            onDismissRequest = { showAddDialog = false },
-            title = { Text("Добавить конфигурацию", color = TextPrimary) },
-            text = {
-                OutlinedTextField(
-                    value = dialogInput,
-                    onValueChange = { dialogInput = it },
-                    placeholder = { Text("https://... или vless://...", color = TextSecondary) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { importText(dialogInput); dialogInput = ""; showAddDialog = false }) {
-                    Text("Добавить", color = accent, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) { Text("Отмена", color = TextSecondary) }
-            }
-        )
     }
 }
 @Composable
@@ -514,8 +516,7 @@ fun HomeTabScreen(
                 }
             }
         }
-
-        Spacer(Modifier.weight(1f))
+                Spacer(Modifier.weight(1f))
 
         Card(
             colors = CardDefaults.cardColors(containerColor = palette.surface),

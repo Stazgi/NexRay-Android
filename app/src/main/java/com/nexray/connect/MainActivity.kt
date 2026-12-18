@@ -153,27 +153,18 @@ fun NexRayMainApp(onThemeUpdated: (Boolean) -> Unit = {}) {
     var rxBytes by remember { mutableLongStateOf(0L) }
     var txBytes by remember { mutableLongStateOf(0L) }
 
-    fun pingAll() {
+        fun pingAll() {
         val currentList = servers
         currentList.forEach { srv ->
             scope.launch(Dispatchers.IO) {
-                var ms = NexRayStore.measurePing(srv.rawUrl)
-                if (ms <= 0 && srv.rawUrl.trim().startsWith("{")) {
-                    ms = runCatching {
-                        go.Seq.setContext(ctx.applicationContext)
-                        libv2ray.Libv2ray.initCoreEnv(ctx.filesDir.absolutePath, "")
-                        val cleanJson = org.json.JSONObject(srv.rawUrl.trim()).apply {
-                            remove("remarks")
-                        }.toString()
-                        libv2ray.Libv2ray.measureOutboundDelay(cleanJson, "https://cloudflare.com").toInt()
-                    }.getOrDefault(-1)
-                }
+                val ms = NexRayStore.measurePing(ctx, srv.rawUrl)
                 withContext(Dispatchers.Main) {
                     servers = servers.map { if (it.id == srv.id) it.copy(pingMs = ms) else it }
                 }
             }
         }
     }
+        
         fun launchVpnService() {
         val srv = selected ?: return
         val intent = Intent(ctx, NexRayVpnService::class.java).apply {
@@ -329,6 +320,14 @@ fun NexRayMainApp(onThemeUpdated: (Boolean) -> Unit = {}) {
                             if (isConnected) launchVpnService()
                         },
                         onRefreshSub = { sub -> importText(sub.url) },
+                        onDeleteSub = { sub ->
+                            subs = subs.filterNot { it.url == sub.url }
+                            NexRayStore.saveSubs(ctx, subs)
+                            servers = servers.filterNot { it.isFromSub && it.subUrl == sub.url }
+                            if (servers.none { it.id == selected?.id }) selected = servers.firstOrNull()
+                            NexRayStore.saveServers(ctx, servers)
+                        },
+                        onOpenSettings = { currentTab = 2 },
                         onPingAll = { pingAll() },
                         onTogglePower = { startOrStop() },
                         onShowAdd = { showAddDialog = true },
@@ -550,6 +549,8 @@ fun HomeTabScreen(
     txBytes: Long,
     onSelectServer: (ServerItem) -> Unit,
     onRefreshSub: (SubInfo) -> Unit,
+    onDeleteSub: (SubInfo) -> Unit,
+    onOpenSettings: () -> Unit,
     onPingAll: () -> Unit,
     onTogglePower: () -> Unit,
     onShowAdd: () -> Unit,
@@ -560,6 +561,7 @@ fun HomeTabScreen(
     val palette = LocalAppColors.current
     val activeColor = if (isConnected) Color(0xFF10B981) else accent
     var providerExpanded by remember { mutableStateOf(true) }
+    var showProviderMenu by remember { mutableStateOf(false) }
 
     val activeSub = remember(subs, selected) {
         subs.find { it.url == selected?.subUrl } ?: subs.firstOrNull()
@@ -646,7 +648,8 @@ fun HomeTabScreen(
                 }
             }
         }
-                item {
+
+        item {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -701,8 +704,7 @@ fun HomeTabScreen(
                 )
             }
         }
-
-        item {
+                item {
             if (displayedServers.isEmpty() && activeSub == null) {
                 Column(
                     modifier = Modifier
@@ -717,30 +719,16 @@ fun HomeTabScreen(
                         tint = palette.textSecondary.copy(alpha = 0.5f),
                         modifier = Modifier.size(44.dp)
                     )
-                    Text(
-                        text = "Нет серверов",
-                        color = palette.textSecondary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = "Вставьте ссылку на подписку или конфигурацию сервера",
-                        color = palette.textSecondary,
-                        fontSize = 12.sp
-                    )
+                    Text("Нет серверов", color = palette.textSecondary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text("Вставьте ссылку на подписку или конфигурацию сервера", color = palette.textSecondary, fontSize = 12.sp)
                     Spacer(Modifier.height(6.dp))
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                         Button(
                             onClick = onShowAdd,
                             colors = ButtonDefaults.buttonColors(containerColor = accent.copy(alpha = if (palette.isDark) 0.22f else 0.12f)),
                             shape = RoundedCornerShape(16.dp),
                             elevation = ButtonDefaults.buttonElevation(0.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
+                            modifier = Modifier.weight(1f).height(48.dp)
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
@@ -751,10 +739,7 @@ fun HomeTabScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = palette.surface),
                             shape = RoundedCornerShape(16.dp),
                             elevation = ButtonDefaults.buttonElevation(0.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .border(1.dp, palette.stroke, RoundedCornerShape(16.dp))
+                            modifier = Modifier.weight(1f).height(48.dp).border(1.dp, palette.stroke, RoundedCornerShape(16.dp))
                         ) {
                             Icon(Icons.Default.ContentPaste, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(17.dp))
                             Spacer(Modifier.width(6.dp))
@@ -764,9 +749,7 @@ fun HomeTabScreen(
                             onClick = onScanQr,
                             color = palette.surface,
                             shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier
-                                .size(48.dp)
-                                .border(1.dp, palette.stroke, RoundedCornerShape(16.dp))
+                            modifier = Modifier.size(48.dp).border(1.dp, palette.stroke, RoundedCornerShape(16.dp))
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(Icons.Default.QrCodeScanner, contentDescription = "QR-код", tint = palette.textSecondary, modifier = Modifier.size(20.dp))
@@ -775,27 +758,14 @@ fun HomeTabScreen(
                     }
                 }
             } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "ТЕКУЩИЙ ПРОВАЙДЕР",
-                            color = palette.textSecondary,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.8.sp,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = "Проверить",
-                            color = accent,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.clickable { onPingAll() }
-                        )
-                    }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "ТЕКУЩИЙ ПРОВАЙДЕР",
+                        color = palette.textSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.8.sp
+                    )
 
                     Card(
                         colors = CardDefaults.cardColors(containerColor = palette.surface),
@@ -831,16 +801,56 @@ fun HomeTabScreen(
                                     modifier = Modifier.weight(1f)
                                 )
                                 if (activeSub != null) {
-                                    IconButton(
-                                        onClick = { onRefreshSub(activeSub) },
-                                        modifier = Modifier.size(32.dp)
+                                    IconButton(onClick = { onRefreshSub(activeSub) }, modifier = Modifier.size(32.dp)) {
+                                        Icon(Icons.Default.Refresh, contentDescription = "Обновить", tint = palette.textSecondary, modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                                IconButton(onClick = onPingAll, modifier = Modifier.size(32.dp)) {
+                                    Icon(Icons.Default.Speed, contentDescription = "Пинг", tint = palette.textSecondary, modifier = Modifier.size(18.dp))
+                                }
+                                Box {
+                                    IconButton(onClick = { showProviderMenu = true }, modifier = Modifier.size(32.dp)) {
+                                        Icon(Icons.Default.MoreHoriz, contentDescription = "Меню", tint = palette.textSecondary, modifier = Modifier.size(19.dp))
+                                    }
+                                    DropdownMenu(
+                                        expanded = showProviderMenu,
+                                        onDismissRequest = { showProviderMenu = false },
+                                        containerColor = palette.surface
                                     ) {
-                                        Icon(Icons.Default.Refresh, contentDescription = "Обновить", tint = accent, modifier = Modifier.size(18.dp))
+                                        DropdownMenuItem(
+                                            text = { Text("Настройки", color = palette.textPrimary, fontSize = 14.sp) },
+                                            leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(18.dp)) },
+                                            onClick = {
+                                                showProviderMenu = false
+                                                onOpenSettings()
+                                            }
+                                        )
+                                        if (activeSub != null) {
+                                            DropdownMenuItem(
+                                                text = { Text("Поделиться", color = palette.textPrimary, fontSize = 14.sp) },
+                                                leadingIcon = { Icon(Icons.Default.Share, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(18.dp)) },
+                                                onClick = {
+                                                    showProviderMenu = false
+                                                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                                        type = "text/plain"
+                                                        putExtra(Intent.EXTRA_TEXT, activeSub.url)
+                                                    }
+                                                    ctx.startActivity(Intent.createChooser(sendIntent, "Поделиться подпиской"))
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Удалить", color = Color(0xFFEF5350), fontSize = 14.sp) },
+                                                leadingIcon = { Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = Color(0xFFEF5350), modifier = Modifier.size(18.dp)) },
+                                                onClick = {
+                                                    showProviderMenu = false
+                                                    onDeleteSub(activeSub)
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             }
-
-                            if (providerExpanded) {
+                                                        if (providerExpanded) {
                                 if (activeSub != null && activeSub.totalBytes > 0L) {
                                     val progress = (activeSub.usedBytes.toFloat() / activeSub.totalBytes.toFloat()).coerceIn(0f, 1f)
                                     Row(modifier = Modifier.fillMaxWidth()) {
@@ -918,18 +928,7 @@ fun HomeTabScreen(
                                                     fontSize = 11.sp
                                                 )
                                             }
-                                                
-                                            srv.pingMs?.let { ms ->
-                                                if (ms > 0) {
-                                                    Text(
-                                                        text = "$ms ms",
-                                                        color = if (ms < 150) Color(0xFF10B981) else Color(0xFFF59E0B),
-                                                        fontSize = 12.sp,
-                                                        fontWeight = FontWeight.Medium,
-                                                        modifier = Modifier.padding(start = 8.dp)
-                                                    )
-                                                }
-                                            }
+                                            PingBadge(ms = srv.pingMs, modifier = Modifier.padding(start = 8.dp))
                                         }
                                     }
                                 }
@@ -938,6 +937,55 @@ fun HomeTabScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun PingBadge(ms: Int?, modifier: Modifier = Modifier) {
+    if (ms == null) return
+    val ctx = LocalContext.current
+    val palette = LocalAppColors.current
+    val displayMode = NexRayStore.getStr(ctx, "ping_display", "ms")
+
+    val pingColor = when {
+        ms <= 0 -> Color(0xFFEF5350)
+        ms < 150 -> Color(0xFF10B981)
+        ms < 350 -> Color(0xFFF59E0B)
+        else -> Color(0xFFEF4444)
+    }
+    val level = when {
+        ms <= 0 -> 0
+        ms < 120 -> 4
+        ms < 220 -> 3
+        ms < 380 -> 2
+        else -> 1
+    }
+
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        if (displayMode == "dot") {
+            Box(modifier = Modifier.size(9.dp).clip(CircleShape).background(pingColor))
+        }
+        if (displayMode == "bars" || displayMode == "both") {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                for (i in 1..4) {
+                    Box(
+                        modifier = Modifier
+                            .width(3.dp)
+                            .height((4 + i * 3).dp)
+                            .clip(RoundedCornerShape(1.5.dp))
+                            .background(if (i <= level) pingColor else palette.stroke)
+                    )
+                }
+            }
+        }
+        if (displayMode == "ms" || displayMode == "both") {
+            Text(
+                text = if (ms > 0) "$ms ms" else "Таймаут",
+                color = pingColor,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium
+            )
         }
     }
 }

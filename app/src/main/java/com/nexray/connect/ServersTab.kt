@@ -69,6 +69,7 @@ private fun formatServerSubtitle(rawUrl: String): String {
         "VLESS • $net • $sec • :$port"
     }.getOrDefault("VLESS")
 }
+
 @Composable
 fun ServersTabScreen(
     accent: Color,
@@ -98,10 +99,10 @@ fun ServersTabScreen(
     Column(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)
     ) {
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Серверы", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                Text("Серверы", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
                 Text("${servers.size} доступно • ${subs.size} подп.", fontSize = 13.sp, color = palette.textSecondary)
             }
             Surface(
@@ -123,16 +124,16 @@ fun ServersTabScreen(
             }
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
         OutlinedTextField(
             value = search,
             onValueChange = { search = it },
             placeholder = { Text("Поиск по стране или названию...", fontSize = 14.sp, color = palette.textSecondary) },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = palette.textSecondary) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(20.dp)) },
             trailingIcon = {
                 if (search.isNotEmpty()) {
                     IconButton(onClick = { search = "" }) {
-                        Icon(Icons.Default.Close, contentDescription = null, tint = palette.textSecondary)
+                        Icon(Icons.Default.Close, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(18.dp))
                     }
                 }
             },
@@ -146,53 +147,52 @@ fun ServersTabScreen(
             ),
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp)
+            shape = RoundedCornerShape(16.dp)
         )
-        Spacer(Modifier.height(12.dp))
-
+        Spacer(Modifier.height(10.dp))
                 LazyColumn(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(bottom = 98.dp)
+            contentPadding = PaddingValues(bottom = 92.dp)
         ) {
             items(subs, key = { it.url }) { subInfo ->
                 Card(
                     colors = CardDefaults.cardColors(containerColor = palette.surface),
-                    shape = RoundedCornerShape(22.dp),
-                    modifier = Modifier.border(1.dp, palette.stroke, RoundedCornerShape(22.dp))
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.border(1.dp, palette.stroke, RoundedCornerShape(18.dp))
                 ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.RssFeed, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Default.RssFeed, contentDescription = null, tint = accent, modifier = Modifier.size(19.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = subInfo.title.ifEmpty { "Активная подписка" },
                                 color = palette.textPrimary,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
-                            IconButton(onClick = { onRefreshSub(subInfo) }, modifier = Modifier.size(34.dp)) {
-                                Icon(Icons.Default.Refresh, contentDescription = "Обновить", tint = accent, modifier = Modifier.size(19.dp))
+                            IconButton(onClick = { onRefreshSub(subInfo) }, modifier = Modifier.size(32.dp)) {
+                                Icon(Icons.Default.Refresh, contentDescription = "Обновить", tint = accent, modifier = Modifier.size(18.dp))
                             }
                             IconButton(
                                 onClick = {
                                     clipboard.setText(AnnotatedString(subInfo.url))
                                     copiedUrl = subInfo.url
                                 },
-                                modifier = Modifier.size(34.dp)
+                                modifier = Modifier.size(32.dp)
                             ) {
                                 Icon(
                                     if (copiedUrl == subInfo.url) Icons.Default.Check else Icons.Default.ContentCopy,
                                     contentDescription = "Копировать",
                                     tint = accent,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(17.dp)
                                 )
                             }
-                            IconButton(onClick = { onDeleteSub(subInfo) }, modifier = Modifier.size(34.dp)) {
-                                Icon(Icons.Default.DeleteOutline, contentDescription = "Удалить", tint = Color(0xFFEF5350), modifier = Modifier.size(19.dp))
+                            IconButton(onClick = { onDeleteSub(subInfo) }, modifier = Modifier.size(32.dp)) {
+                                Icon(Icons.Default.DeleteOutline, contentDescription = "Удалить", tint = Color(0xFFEF5350), modifier = Modifier.size(18.dp))
                             }
                         }
 
@@ -202,7 +202,7 @@ fun ServersTabScreen(
                                 progress = { progress },
                                 color = accent,
                                 trackColor = palette.stroke,
-                                modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(6.dp))
+                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(6.dp))
                             )
                             Row(modifier = Modifier.fillMaxWidth()) {
                                 val daysLeft = if (subInfo.expireSec > 0L) {
@@ -235,13 +235,12 @@ fun ServersTabScreen(
                             ) {
                                 Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Поддержка", color = palette.textPrimary, fontSize = 12.sp)
+                                Text("Поддержка", color = palette.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                             }
                         }
                     }
                 }
             }
-
                         if (filtered.isEmpty()) {
                 item {
                     Column(
@@ -260,59 +259,59 @@ fun ServersTabScreen(
                         ) {
                             Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Вставить из буфера")
+                            Text("Вставить из буфера", fontWeight = FontWeight.Medium)
                         }
                     }
                 }
             }
 
-                                    items(filtered, key = { it.id }) { srv ->
+            items(filtered, key = { it.id }) { srv ->
                 val isSel = srv.id == selectedId
                 val subtitle = remember(srv.rawUrl) { formatServerSubtitle(srv.rawUrl) }
                 Card(
                     colors = CardDefaults.cardColors(
-                        containerColor = if (isSel) accent.copy(alpha = 0.14f) else palette.surface
+                        containerColor = if (isSel) accent.copy(alpha = if (palette.isDark) 0.16f else 0.08f) else palette.surface
                     ),
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .border(
                             width = if (isSel) 1.5.dp else 1.dp,
-                            color = if (isSel) accent.copy(alpha = 0.6f) else palette.stroke,
-                            shape = RoundedCornerShape(18.dp)
+                            color = if (isSel) accent.copy(alpha = 0.5f) else palette.stroke,
+                            shape = RoundedCornerShape(16.dp)
                         )
                         .clickable { onSelect(srv) }
                 ) {
                     Row(modifier = Modifier.padding(14.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(srv.name, color = palette.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(srv.name, color = palette.textPrimary, fontWeight = FontWeight.Medium, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.height(2.dp))
                             Text(subtitle, color = palette.textSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         srv.pingMs?.let { ms ->
                             val pingColor = when {
                                 ms <= 0 -> Color(0xFFEF5350)
-                                ms < 150 -> Color(0xFF34D399)
-                                ms < 350 -> Color(0xFFFBBF24)
-                                else -> Color(0xFFF87171)
+                                ms < 150 -> Color(0xFF10B981)
+                                ms < 350 -> Color(0xFFF59E0B)
+                                else -> Color(0xFFEF4444)
                             }
                             Surface(
-                                color = pingColor.copy(alpha = 0.14f),
-                                shape = RoundedCornerShape(10.dp),
+                                color = pingColor.copy(alpha = 0.12f),
+                                shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier.padding(horizontal = 6.dp)
                             ) {
                                 Text(
                                     text = if (ms > 0) "$ms ms" else "Таймаут",
                                     color = pingColor,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
                         }
-                        if (isSel) Icon(Icons.Default.CheckCircle, contentDescription = null, tint = accent, modifier = Modifier.size(22.dp))
-                        IconButton(onClick = { onDeleteServer(srv) }, modifier = Modifier.size(32.dp)) {
-                            Icon(Icons.Default.Close, contentDescription = "Удалить", tint = palette.textSecondary, modifier = Modifier.size(18.dp))
+                        if (isSel) Icon(Icons.Default.CheckCircle, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                        IconButton(onClick = { onDeleteServer(srv) }, modifier = Modifier.size(30.dp)) {
+                            Icon(Icons.Default.Close, contentDescription = "Удалить", tint = palette.textSecondary, modifier = Modifier.size(17.dp))
                         }
                     }
                 }

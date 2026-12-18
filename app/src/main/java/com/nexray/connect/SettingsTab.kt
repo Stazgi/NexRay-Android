@@ -203,8 +203,8 @@ fun SettingsTabScreen(
                     }
                 }
             }
-        }
-                val protoSummary = when (pingProtocol) {
+        
+            val protoSummary = when (pingProtocol) {
             "tcp" -> "TCP Connect"
             "icmp" -> "ICMP Ping"
             else -> "Xray HTTP GET"
@@ -574,7 +574,7 @@ fun SettingsTabScreen(
                 }
             }
         }
-                ExpandableSettingsGroup(
+            ExpandableSettingsGroup(
             icon = Icons.Default.Info,
             accent = accent,
             title = "Диагностика и устройство",
@@ -715,7 +715,8 @@ fun SettingsTabScreen(
             }
         )
     }
-        if (showAppsDialog) {
+        
+if (showAppsDialog) {
         var appSearch by remember { mutableStateOf("") }
         var showSystem by remember { mutableStateOf(false) }
         val installedApps = remember(showSystem) {

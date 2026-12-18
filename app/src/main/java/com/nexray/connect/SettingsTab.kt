@@ -8,6 +8,7 @@ import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,6 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -33,10 +36,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import androidx.core.graphics.drawable.toBitmap
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsTabScreen(
     accent: Color,
@@ -56,7 +58,6 @@ fun SettingsTabScreen(
 ) {
     val ctx = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    val scope = rememberCoroutineScope()
     val palette = LocalAppColors.current
     val hwid = remember { NexRayStore.getHwid(ctx) }
 
@@ -65,6 +66,7 @@ fun SettingsTabScreen(
     var appRouteMode by remember { mutableStateOf(NexRayStore.getStr(ctx, "app_route_mode", "all")) }
     var selectedApps by remember { mutableStateOf(NexRayStore.getSelectedApps(ctx)) }
     var showAppsDialog by remember { mutableStateOf(false) }
+    var showUrlSchemesSheet by remember { mutableStateOf(false) }
 
     var customRules by remember { mutableStateOf(NexRayStore.getCustomRules(ctx)) }
     var showAddRuleDialog by remember { mutableStateOf(false) }
@@ -104,8 +106,6 @@ fun SettingsTabScreen(
     var showCustomDnsDialog by remember { mutableStateOf(false) }
     var showCustomMtuDialog by remember { mutableStateOf(false) }
     var tempInput by remember { mutableStateOf("") }
-    var ipResult by remember { mutableStateOf("") }
-    var checkingIp by remember { mutableStateOf(false) }
     var tileMsg by remember { mutableStateOf("") }
         Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -401,7 +401,6 @@ fun SettingsTabScreen(
                 }
             }
         }
-
                 ExpandableSettingsGroup(
             icon = Icons.Default.Tune,
             accent = accent,
@@ -552,7 +551,7 @@ fun SettingsTabScreen(
                 }
             }
         }
-                 val dnsSubtitle = when (dnsMode) {
+                val dnsSubtitle = when (dnsMode) {
             "cf_google" -> "Cloudflare + Google"
             "google" -> "Google DNS"
             "quad9" -> "Quad9"
@@ -659,12 +658,11 @@ fun SettingsTabScreen(
                 }
             }
         }
-
-            ExpandableSettingsGroup(
+                ExpandableSettingsGroup(
             icon = Icons.Default.Info,
             accent = accent,
             title = "Устройство и сообщество",
-            subtitle = "HWID, Telegram-группа, Политика конфиденциальности",
+            subtitle = "HWID, Схемы URL, Telegram, Политика",
             expanded = openSection == "diag",
             onToggle = { openSection = if (openSection == "diag") "" else "diag" }
         ) {
@@ -680,10 +678,19 @@ fun SettingsTabScreen(
             }
             HorizontalDivider(color = palette.stroke)
             Row(
+                modifier = Modifier.fillMaxWidth().clickable { showUrlSchemesSheet = true },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Схемы URL-адресов", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text("Команды nexray:// для автоматизации и импорта", color = palette.textSecondary, fontSize = 12.sp)
+                }
+                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(20.dp))
+            }
+            HorizontalDivider(color = palette.stroke)
+            Row(
                 modifier = Modifier.fillMaxWidth().clickable {
-                    runCatching {
-                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me")))
-                    }
+                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me"))) }
                 },
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -819,9 +826,13 @@ fun SettingsTabScreen(
                 }
                 .map { info ->
                     val label = runCatching { pm.getApplicationLabel(info).toString() }.getOrDefault(info.packageName)
-                    label to info.packageName
+                    val iconBmp = runCatching { pm.getApplicationIcon(info).toBitmap(72, 72).asImageBitmap() }.getOrNull()
+                    Triple(label, info.packageName, iconBmp)
                 }
-                .sortedBy { it.first.lowercase() }
+                .sortedWith(
+                    compareByDescending<Triple<String, String, ImageBitmap?>> { it.second in selectedApps }
+                        .thenBy { it.first.lowercase() }
+                )
         }
         val filteredApps = remember(installedApps, appSearch) {
             if (appSearch.isBlank()) installedApps
@@ -830,60 +841,191 @@ fun SettingsTabScreen(
             }
         }
 
-        AlertDialog(
-            containerColor = palette.surface,
+        ModalBottomSheet(
             onDismissRequest = { showAppsDialog = false },
-            title = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Выбор приложений (${selectedApps.size})", color = palette.textPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                    OutlinedTextField(
-                        value = appSearch,
-                        onValueChange = { appSearch = it },
-                        placeholder = { Text("Поиск приложения...", fontSize = 13.sp) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth()
+            containerColor = palette.surface,
+            shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.85f)
+                    .padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "Приложения (${selectedApps.size})",
+                        color = palette.textPrimary,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = showSystem, onCheckedChange = { showSystem = it })
-                        Text("Показать системные", color = palette.textSecondary, fontSize = 12.sp)
+                    if (selectedApps.isNotEmpty()) {
+                        TextButton(onClick = {
+                            selectedApps = emptySet()
+                            NexRayStore.setSelectedApps(ctx, emptySet())
+                        }) {
+                            Text("Сбросить", color = Color(0xFFEF5350), fontSize = 13.sp)
+                        }
+                    }
+                    TextButton(onClick = { showAppsDialog = false }) {
+                        Text("Готово", color = accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
-            },
-            text = {
-                LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
-                    items(filteredApps, key = { it.second }) { (label, pkg) ->
+
+                OutlinedTextField(
+                    value = appSearch,
+                    onValueChange = { appSearch = it },
+                    placeholder = { Text("Поиск по названию или пакету...", color = palette.textSecondary, fontSize = 13.sp) },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(19.dp)) },
+                    trailingIcon = {
+                        if (appSearch.isNotEmpty()) {
+                            IconButton(onClick = { appSearch = "" }) {
+                                Icon(Icons.Default.Close, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(17.dp))
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { showSystem = !showSystem }) {
+                    Checkbox(checked = showSystem, onCheckedChange = { showSystem = it })
+                    Text("Показывать системные приложения", color = palette.textSecondary, fontSize = 13.sp)
+                }
+
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 24.dp)
+                ) {
+                    items(filteredApps, key = { it.second }) { (label, pkg, iconBmp) ->
                         val checked = pkg in selectedApps
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (checked) accent.copy(alpha = if (palette.isDark) 0.16f else 0.08f) else palette.bg)
+                                .border(
+                                    width = if (checked) 1.5.dp else 1.dp,
+                                    color = if (checked) accent.copy(alpha = 0.5f) else palette.stroke,
+                                    shape = RoundedCornerShape(14.dp)
+                                )
                                 .clickable {
                                     val updated = if (checked) selectedApps - pkg else selectedApps + pkg
                                     selectedApps = updated
                                     NexRayStore.setSelectedApps(ctx, updated)
                                 }
-                                .padding(vertical = 4.dp),
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Checkbox(checked = checked, onCheckedChange = null)
-                            Spacer(Modifier.width(8.dp))
+                            if (iconBmp != null) {
+                                Image(
+                                    bitmap = iconBmp,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(36.dp).clip(RoundedCornerShape(9.dp))
+                                )
+                            } else {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)).background(accent.copy(alpha = 0.12f))
+                                ) {
+                                    Icon(Icons.Default.Android, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                            Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(label, color = palette.textPrimary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(label, color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(pkg, color = palette.textSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
+                            Checkbox(checked = checked, onCheckedChange = null)
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showAppsDialog = false }) {
-                    Text("Готово", color = accent, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+        if (showUrlSchemesSheet) {
+        var copiedScheme by remember { mutableStateOf("") }
+        val schemes = listOf(
+            Triple("nexray://connect", "Открыть приложение и подключить VPN", "Используется для автоматического подключения из Tasker или ярлыков"),
+            Triple("nexray://disconnect", "Отключить текущее VPN-соединение", "Завершает активную сессию туннеля"),
+            Triple("nexray://toggle", "Переключить состояние VPN", "Включает туннель, если отключён, и отключает, если активен"),
+            Triple("nexray://add/{url}", "Добавить подписку или конфигурацию", "Например: nexray://add/https://example.com"),
+            Triple("nexray://import/{base64}", "Импортировать конфигурацию в Base64", "Декодирует строку Base64 и добавляет серверы в список"),
+            Triple("nexray://routing/add/{base64}", "Добавить правила маршрутизации", "Импорт правил в формате domain|direct в Base64")
+        )
+
+        ModalBottomSheet(
+            onDismissRequest = { showUrlSchemesSheet = false },
+            containerColor = palette.surface,
+            shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.82f)
+                    .padding(horizontal = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Схемы URL-адресов",
+                    color = palette.textPrimary,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Нажмите на команду, чтобы скопировать её для автоматизации",
+                    color = palette.textSecondary,
+                    fontSize = 12.sp
+                )
+
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp)
+                ) {
+                    items(schemes) { (uriText, title, desc) ->
+                        val isCopied = copiedScheme == uriText
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(palette.bg)
+                                .border(1.dp, palette.stroke, RoundedCornerShape(16.dp))
+                                .clickable {
+                                    clipboard.setText(AnnotatedString(uriText))
+                                    copiedScheme = uriText
+                                }
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = uriText,
+                                    color = accent,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Icon(
+                                    imageVector = if (isCopied) Icons.Default.Check else Icons.Default.ContentCopy,
+                                    contentDescription = "Копировать",
+                                    tint = if (isCopied) Color(0xFF10B981) else palette.textSecondary,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+                            Text(title, color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Text(desc, color = palette.textSecondary, fontSize = 12.sp)
+                        }
+                    }
                 }
             }
-        )
+        }
     }
 }
-
 @Composable
 private fun ExpandableSettingsGroup(
     icon: ImageVector,

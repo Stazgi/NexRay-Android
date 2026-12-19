@@ -1,5 +1,7 @@
 package com.nexray.connect
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.app.Activity
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -220,9 +222,20 @@ fun NexRayMainApp(
         if (res.resultCode == Activity.RESULT_OK) launchVpnService()
     }
 
+    fun proceedWithVpn() {
+        val prep = VpnService.prepare(ctx)
+        if (prep != null) vpnLauncher.launch(prep) else launchVpnService()
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {
+        proceedWithVpn()
+    }
+
     fun startOrStop() {
         if (NexRayStore.getBool(ctx, "vibration_enabled", true)) {
-           haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
         if (isConnected) {
             ctx.startService(Intent(ctx, NexRayVpnService::class.java).apply { action = NexRayVpnService.ACTION_STOP })
@@ -230,8 +243,14 @@ fun NexRayMainApp(
             return
         }
         if (selected == null) { currentTab = 1; return }
-        val prep = VpnService.prepare(ctx)
-        if (prep != null) vpnLauncher.launch(prep) else launchVpnService()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            proceedWithVpn()
+        }
     }
 
     fun importText(raw: String) {

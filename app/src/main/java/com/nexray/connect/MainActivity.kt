@@ -563,7 +563,7 @@ fun NexRayMainApp(
                                     .background(if (active) accent.copy(alpha = 0.16f) else Color.Transparent)
                                     .clickable {
                                         if (NexRayStore.getBool(ctx, "vibration_enabled", true)) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         }
                                         currentTab = idx
                                      }                          

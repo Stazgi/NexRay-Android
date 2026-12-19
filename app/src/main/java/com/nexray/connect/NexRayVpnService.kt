@@ -1,13 +1,16 @@
 package com.nexray.connect
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
+import android.net.TrafficStats
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -93,11 +96,12 @@ class NexRayVpnService : VpnService() {
             }
         }
     }
-
-    private var vpnInterface: ParcelFileDescriptor? = null
+        private var vpnInterface: ParcelFileDescriptor? = null
     private var coreController: CoreController? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var isReceiverRegistered = false
+    private var currentServerName: String = "Туннель активен"
+    @Volatile private var speedMonitorRunning = false
 
     private val screenOffReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -141,6 +145,7 @@ class NexRayVpnService : VpnService() {
         }
 
         val vlessUrl = intent?.getStringExtra("vless_url") ?: return START_NOT_STICKY
+        currentServerName = intent.getStringExtra("server_name")?.takeIf { it.isNotBlank() } ?: "Туннель активен"
         startForegroundNotification()
         Thread {
             stopTunnelResources()
@@ -166,23 +171,52 @@ class NexRayVpnService : VpnService() {
                 .putExtra(EXTRA_ERROR, error)
         )
     }
-
-    private fun startForegroundNotification() {
+        private fun buildTunnelNotification(contentText: String): Notification {
         val channelId = "nexray_vpn"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(channelId, "NexRay Tunnel", NotificationManager.IMPORTANCE_LOW)
+            val channel = NotificationChannel(channelId, "NexRay Tunnel", NotificationManager.IMPORTANCE_LOW).apply {
+                setShowBadge(false)
+            }
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
-        val notif = NotificationCompat.Builder(this, channelId)
-            .setContentTitle("NexRay")
-            .setContentText(
-                if (NexRayStore.getBool(this, "notification_speed", false))
-                    "Туннель активен • скорость обновляется"
-                else "Туннель активен"
-            )
-            .setSmallIcon(android.R.drawable.ic_lock_lock)
-            .build()
 
+        val openAppIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val openPendingIntent = PendingIntent.getActivity(
+            this,
+            0,
+            openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val stopIntent = Intent(this, NexRayVpnService::class.java).apply {
+            action = ACTION_STOP
+        }
+        val stopPendingIntent = PendingIntent.getService(
+            this,
+            1,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        return NotificationCompat.Builder(this, channelId)
+            .setContentTitle("NexRay • $currentServerName")
+            .setContentText(contentText)
+            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(openPendingIntent)
+            .addAction(
+                android.R.drawable.ic_media_pause,
+                "Пауза",
+                stopPendingIntent
+            )
+            .build()
+    }
+
+    private fun startForegroundNotification() {
+        val notif = buildTunnelNotification("↓ 0 Б/с • ↑ 0 Б/с")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(1, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
@@ -190,7 +224,33 @@ class NexRayVpnService : VpnService() {
         }
     }
 
-    private fun startVpn(vlessUrl: String) {
+    private fun startSpeedNotificationLoop() {
+        if (speedMonitorRunning) return
+        speedMonitorRunning = true
+        Thread {
+            var prevRx = TrafficStats.getTotalRxBytes()
+            var prevTx = TrafficStats.getTotalTxBytes()
+            val nm = getSystemService(NotificationManager::class.java)
+            while (speedMonitorRunning && isRunning) {
+                try {
+                    Thread.sleep(1000)
+                } catch (_: InterruptedException) {
+                    break
+                }
+                if (!speedMonitorRunning || !isRunning) break
+                val nowRx = TrafficStats.getTotalRxBytes()
+                val nowTx = TrafficStats.getTotalTxBytes()
+                val rxSpeed = maxOf(0L, nowRx - prevRx)
+                val txSpeed = maxOf(0L, nowTx - prevTx)
+                prevRx = nowRx
+                prevTx = nowTx
+
+                val speedLine = "↓ ${NexRayStore.formatBytes(rxSpeed)}/с • ↑ ${NexRayStore.formatBytes(txSpeed)}/с"
+                nm?.notify(1, buildTunnelNotification(speedLine))
+            }
+        }.start()
+    }
+        private fun startVpn(vlessUrl: String) {
         try {
             val ctx = applicationContext
             val useWakeLock = NexRayStore.getBool(ctx, "wake_lock", false)
@@ -246,6 +306,7 @@ class NexRayVpnService : VpnService() {
 
             if (proxyOnly) {
                 setRunning(true)
+                startSpeedNotificationLoop()
                 return
             }
 
@@ -307,12 +368,12 @@ class NexRayVpnService : VpnService() {
 
             TProxyService.TProxyStartService(tproxyConf.absolutePath, pfd.fd)
             setRunning(true)
+            startSpeedNotificationLoop()
         } catch (_: Exception) {
             stopVpn("Не удалось запустить VPN-туннель")
         }
     }
-
-    private fun resolveDnsServers(ctx: Context): List<String> {
+        private fun resolveDnsServers(ctx: Context): List<String> {
         return when (NexRayStore.getStr(ctx, "dns_mode", "cf_google")) {
             "system" -> {
                 val connectivity = getSystemService(ConnectivityManager::class.java)
@@ -342,6 +403,7 @@ class NexRayVpnService : VpnService() {
     }
 
     private fun stopTunnelResources(error: String? = null) {
+        speedMonitorRunning = false
         setRunning(false, error)
         runCatching { TProxyService.TProxyStopService() }
         runCatching { coreController?.stopLoop() }
@@ -427,8 +489,7 @@ class NexRayVpnService : VpnService() {
         }
         return rules
     }
-
-    private fun buildXrayConfig(urlStr: String): String? {
+        private fun buildXrayConfig(urlStr: String): String? {
         return try {
             val ctx = applicationContext
             val bypassRu = NexRayStore.getBool(ctx, "bypass_ru", true)

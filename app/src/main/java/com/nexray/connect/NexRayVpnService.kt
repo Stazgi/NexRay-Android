@@ -3,13 +3,17 @@ package com.nexray.connect
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
+import android.content.BroadcastReceiver
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import go.Seq
 import hev.htproxy.TProxyService
 import libv2ray.CoreCallbackHandler
@@ -93,6 +97,32 @@ class NexRayVpnService : VpnService() {
     private var vpnInterface: ParcelFileDescriptor? = null
     private var coreController: CoreController? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private val screenOffReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (
+                intent.action == Intent.ACTION_SCREEN_OFF &&
+                NexRayStore.getBool(this@NexRayVpnService, "disconnect_on_lock", false) &&
+                isRunning
+            ) {
+                stopVpn()
+            }
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        ContextCompat.registerReceiver(
+            this,
+            screenOffReceiver,
+            IntentFilter(Intent.ACTION_SCREEN_OFF),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+    }
+
+    override fun onDestroy() {
+        unregisterReceiver(screenOffReceiver)
+        super.onDestroy()
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
@@ -115,7 +145,10 @@ class NexRayVpnService : VpnService() {
     }
 
     private fun setRunning(running: Boolean, error: String? = null) {
+        val stateChanged = isRunning != running
         isRunning = running
+        if (stateChanged) NexRayStore.appendTunnelLog(this, if (running) "Туннель подключён" else "Туннель отключён")
+        if (!error.isNullOrBlank()) NexRayStore.appendTunnelLog(this, "Ошибка: $error")
         sendBroadcast(
             Intent(ACTION_STATE_CHANGED)
                 .setPackage(packageName)
@@ -262,6 +295,15 @@ class NexRayVpnService : VpnService() {
 
     private fun resolveDnsServers(ctx: Context): List<String> {
         return when (NexRayStore.getStr(ctx, "dns_mode", "cf_google")) {
+            "system" -> {
+                val connectivity = getSystemService(ConnectivityManager::class.java)
+                val systemDns = connectivity?.let { manager ->
+                    manager.getLinkProperties(manager.activeNetwork)?.dnsServers
+                        ?.mapNotNull { it.hostAddress }
+                        ?.filter { it.isNotBlank() }
+                }
+                systemDns?.ifEmpty { listOf("1.1.1.1", "8.8.8.8") } ?: listOf("1.1.1.1", "8.8.8.8")
+            }
             "cloudflare" -> listOf("1.1.1.1", "1.0.0.1")
             "google" -> listOf("8.8.8.8", "8.8.4.4")
             "quad9" -> listOf("9.9.9.9", "149.112.112.112")

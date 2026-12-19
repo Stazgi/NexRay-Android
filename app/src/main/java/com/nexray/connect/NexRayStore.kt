@@ -13,6 +13,8 @@ import java.net.Socket
 import java.net.URL
 import java.net.URLDecoder
 import java.security.MessageDigest
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
@@ -38,6 +40,23 @@ data class SubInfo(
 
 object NexRayStore {
     private const val PREFS = "nexray_prefs"
+    private const val TUNNEL_LOGS = "tunnel_logs"
+
+    fun appendTunnelLog(ctx: Context, message: String) {
+        val logs = getTunnelLogs(ctx).toMutableList()
+        val timestamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+        logs.add("[$timestamp] $message")
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(TUNNEL_LOGS, logs.takeLast(100).joinToString("\n")).apply()
+    }
+
+    fun getTunnelLogs(ctx: Context): List<String> =
+        getStr(ctx, TUNNEL_LOGS, "").lineSequence().filter { it.isNotBlank() }.toList()
+
+    fun clearTunnelLogs(ctx: Context) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().remove(TUNNEL_LOGS).apply()
+    }
 
     fun saveServers(ctx: Context, list: List<ServerItem>) {
         val arr = JSONArray()

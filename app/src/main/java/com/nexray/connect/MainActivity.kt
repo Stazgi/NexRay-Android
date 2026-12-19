@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
 import android.net.TrafficStats
 import android.net.Uri
@@ -118,7 +119,12 @@ fun NexRayMainApp(
 
     var currentTab by remember { mutableIntStateOf(0) }
     var themeMode by remember { mutableStateOf(NexRayStore.getThemeMode(ctx)) }
-    val isDark = themeMode != "light"
+    val isSystemDark = (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    val isDark = when (themeMode) {
+        "light" -> false
+        "system" -> isSystemDark
+        else -> true
+    }
 
     LaunchedEffect(isDark) {
         onThemeUpdated(isDark)
@@ -311,7 +317,8 @@ fun NexRayMainApp(
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 if (intent.action != NexRayVpnService.ACTION_STATE_CHANGED) return
-                isConnected = intent.getBooleanExtra(NexRayVpnService.EXTRA_IS_RUNNING, false)
+                val newConnectionState = intent.getBooleanExtra(NexRayVpnService.EXTRA_IS_RUNNING, false)
+                isConnected = newConnectionState
                 intent.getStringExtra(NexRayVpnService.EXTRA_ERROR)?.let { error ->
                     if (error.isNotBlank()) {
                         android.widget.Toast.makeText(ctx, error, android.widget.Toast.LENGTH_LONG).show()
@@ -497,6 +504,11 @@ fun NexRayMainApp(
                         dnsMode = dnsMode,
                         onDnsModeChange = { dnsMode = it; NexRayStore.setStr(ctx, "dns_mode", it) },
                         onClearAll = {
+                            if (isConnected) {
+                                ctx.startService(Intent(ctx, NexRayVpnService::class.java).apply {
+                                    action = NexRayVpnService.ACTION_STOP
+                                })
+                            }
                             subs = emptyList(); NexRayStore.saveSubs(ctx, emptyList())
                             servers = emptyList(); selected = null; NexRayStore.saveServers(ctx, emptyList())
                         }
@@ -504,7 +516,7 @@ fun NexRayMainApp(
                 }
 
                 Surface(
-                    color = palette.nav,
+                    color = if (isDark) Color(0xFF171A21) else palette.nav,
                     shape = RoundedCornerShape(22.dp),
                     shadowElevation = if (isDark) 6.dp else 3.dp,
                     modifier = Modifier
@@ -688,6 +700,8 @@ fun HomeTabScreen(
     val ctx = LocalContext.current
     val palette = LocalAppColors.current
     val activeColor = if (isConnected) Color(0xFF10B981) else accent
+    val showMemory = remember { NexRayStore.getBool(ctx, "memory_monitoring", false) }
+    var appMemoryBytes by remember { mutableStateOf(0L) }
     var providerExpanded by remember { mutableStateOf(true) }
     var showProviderMenu by remember { mutableStateOf(false) }
 
@@ -700,6 +714,14 @@ fun HomeTabScreen(
             subServers.ifEmpty { servers }
         } else {
             servers
+        }
+    }
+
+    LaunchedEffect(showMemory) {
+        while (showMemory) {
+            val runtime = Runtime.getRuntime()
+            appMemoryBytes = runtime.totalMemory() - runtime.freeMemory()
+            delay(10_000)
         }
     }
 
@@ -729,6 +751,24 @@ fun HomeTabScreen(
                 if (isLoading) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = accent)
                     Spacer(Modifier.width(8.dp))
+                }
+            }
+        }
+
+        if (showMemory) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Memory, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "Память приложения • ${NexRayStore.formatBytes(appMemoryBytes)}",
+                        color = palette.textSecondary,
+                        fontSize = 11.sp
+                    )
                 }
             }
         }
@@ -853,11 +893,12 @@ fun HomeTabScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = palette.surface),
                             shape = RoundedCornerShape(16.dp),
                             elevation = ButtonDefaults.buttonElevation(0.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                             modifier = Modifier.weight(1f).height(48.dp).border(1.dp, palette.stroke, RoundedCornerShape(16.dp))
                         ) {
                             Icon(Icons.Default.ContentPaste, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Вставить", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Spacer(Modifier.width(4.dp))
+                            Text("Вставить", color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
                         }
                         Surface(
                             onClick = onScanQr,
@@ -1098,11 +1139,12 @@ fun HomeTabScreen(
                             colors = ButtonDefaults.buttonColors(containerColor = palette.surface),
                             shape = RoundedCornerShape(15.dp),
                             elevation = ButtonDefaults.buttonElevation(0.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                             modifier = Modifier.weight(1f).height(48.dp).border(1.dp, palette.stroke, RoundedCornerShape(15.dp))
                         ) {
                             Icon(Icons.Default.ContentPaste, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Вставить", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Spacer(Modifier.width(4.dp))
+                            Text("Вставить", color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
                         }
                         Surface(
                             onClick = onScanQr,

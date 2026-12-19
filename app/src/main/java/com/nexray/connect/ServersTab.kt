@@ -111,18 +111,22 @@ internal fun formatServerSubtitle(rawUrl: String): String {
     }.getOrDefault("VLESS")
 }
 
-private val serverFlagRegex = Regex("""[\uD83C][\uDDE6-\uDDFF]{2}""")
-
-internal fun serverCountryFlag(name: String): String? =
-    serverFlagRegex.findAll(name)
-        .firstOrNull { it.range.first == 0 || it.range.last == name.lastIndex }
-        ?.value
+internal fun serverCountryFlag(name: String): String? {
+    val codePoints = name.codePoints().toArray()
+    for (index in 0 until codePoints.lastIndex) {
+        if (codePoints[index] in 0x1F1E6..0x1F1FF && codePoints[index + 1] in 0x1F1E6..0x1F1FF) {
+            return String(Character.toChars(codePoints[index])) + String(Character.toChars(codePoints[index + 1]))
+        }
+    }
+    return null
+}
 
 internal fun serverDisplayName(name: String): String {
-    val flagMatch = serverFlagRegex.findAll(name)
-        .firstOrNull { it.range.first == 0 || it.range.last == name.lastIndex }
-        ?: return name
-    return name.removeRange(flagMatch.range).trim()
+    return name.codePoints().toArray()
+        .filterNot { it in 0x1F1E6..0x1F1FF }
+        .joinToString("") { String(Character.toChars(it)) }
+        .replace(Regex("""\s{2,}"""), " ")
+        .trim()
 }
 
 @Composable

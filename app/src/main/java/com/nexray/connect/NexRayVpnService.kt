@@ -97,6 +97,8 @@ class NexRayVpnService : VpnService() {
     private var vpnInterface: ParcelFileDescriptor? = null
     private var coreController: CoreController? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private var isReceiverRegistered = false
+
     private val screenOffReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (
@@ -111,16 +113,24 @@ class NexRayVpnService : VpnService() {
 
     override fun onCreate() {
         super.onCreate()
-        ContextCompat.registerReceiver(
-            this,
-            screenOffReceiver,
-            IntentFilter(Intent.ACTION_SCREEN_OFF),
-            ContextCompat.RECEIVER_NOT_EXPORTED
-        )
+        try {
+            ContextCompat.registerReceiver(
+                this,
+                screenOffReceiver,
+                IntentFilter(Intent.ACTION_SCREEN_OFF),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            isReceiverRegistered = true
+        } catch (_: Exception) {
+            isReceiverRegistered = false
+        }
     }
 
     override fun onDestroy() {
-        unregisterReceiver(screenOffReceiver)
+        if (isReceiverRegistered) {
+            runCatching { unregisterReceiver(screenOffReceiver) }
+            isReceiverRegistered = false
+        }
         super.onDestroy()
     }
 
@@ -156,7 +166,8 @@ class NexRayVpnService : VpnService() {
                 .putExtra(EXTRA_ERROR, error)
         )
     }
-        private fun startForegroundNotification() {
+
+    private fun startForegroundNotification() {
         val channelId = "nexray_vpn"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(channelId, "NexRay Tunnel", NotificationManager.IMPORTANCE_LOW)
@@ -342,7 +353,8 @@ class NexRayVpnService : VpnService() {
         }
         wakeLock = null
     }
-        private fun buildLocalInbounds(
+
+    private fun buildLocalInbounds(
         socksPort: Int,
         socksAuth: Boolean,
         httpAuth: Boolean,
@@ -463,7 +475,8 @@ class NexRayVpnService : VpnService() {
                 root.put("routing", routing)
                 return root.toString()
             }
-                        val uri = URI(trimmed)
+
+            val uri = URI(trimmed)
             val uuid = uri.userInfo ?: return null
             val host = uri.host ?: return null
             val port = if (uri.port != -1) uri.port else 443

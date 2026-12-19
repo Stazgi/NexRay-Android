@@ -176,49 +176,51 @@ fun SettingsTabScreen(
         }
         Column(modifier = Modifier.fillMaxSize().background(palette.bg).statusBarsPadding()) {
             SettingsSubHeader(title, accent) { subScreen = null }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .then(
-                        if (subScreen == "apps") Modifier
-                        else Modifier.verticalScroll(rememberScrollState())
-                    )
-                    .padding(horizontal = 16.dp)
-                    .navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Spacer(Modifier.height(6.dp))
-
-                when (subScreen) {
-                    "apps" -> {
-                        LaunchedEffect(showSystemApps) {
-                            appsLoading = true
-                            val result = withContext(Dispatchers.IO) {
-                                val pm = ctx.packageManager
-                                pm.getInstalledApplications(0)
-                                    .asSequence()
-                                    .filter { it.packageName != ctx.packageName }
-                                    .filter { showSystemApps || (it.flags and ApplicationInfo.FLAG_SYSTEM) == 0 }
-                                    .map { info ->
-                                        val label = runCatching { pm.getApplicationLabel(info).toString() }.getOrDefault(info.packageName)
-                                        val icon = runCatching { pm.getApplicationIcon(info).toBitmap(72, 72).asImageBitmap() }.getOrNull()
-                                        Triple(label, info.packageName, icon)
-                                    }
-                                    .sortedWith(compareByDescending<Triple<String, String, ImageBitmap?>> { it.second in selectedApps }.thenBy { it.first.lowercase() })
-                                    .toList()
+            if (subScreen == "apps") {
+                LaunchedEffect(showSystemApps) {
+                    appsLoading = true
+                    val result = withContext(Dispatchers.IO) {
+                        val pm = ctx.packageManager
+                        pm.getInstalledApplications(0)
+                            .asSequence()
+                            .filter { it.packageName != ctx.packageName }
+                            .filter { showSystemApps || (it.flags and ApplicationInfo.FLAG_SYSTEM) == 0 }
+                            .map { info ->
+                                val label = runCatching { pm.getApplicationLabel(info).toString() }.getOrDefault(info.packageName)
+                                val icon = runCatching { pm.getApplicationIcon(info).toBitmap(72, 72).asImageBitmap() }.getOrNull()
+                                Triple(label, info.packageName, icon)
                             }
-                            installedApps = result
-                            appsLoading = false
-                        }
-
+                            .sortedWith(compareByDescending<Triple<String, String, ImageBitmap?>> { it.second in selectedApps }.thenBy { it.first.lowercase() })
+                            .toList()
+                    }
+                    installedApps = result
+                    appsLoading = false
+                }
+                val filteredApps = installedApps.filter {
+                    appSearch.isBlank() || it.first.contains(appSearch, true) || it.second.contains(appSearch, true)
+                }
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
+                    contentPadding = PaddingValues(
+                        top = 6.dp,
+                        bottom = 110.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    item {
                         SettingsOptionCard(
-                            listOf("all" to "Выкл", "include" to "Прокси", "exclude" to "Обход"),
+                            listOf(
+                                "all" to "Выкл — весь трафик с VPN",
+                                "include" to "Только выбранные — работают с VPN",
+                                "exclude" to "Исключить выбранные — работают без VPN"
+                            ),
                             appRouteMode
                         ) { mode ->
                             appRouteMode = mode
                             NexRayStore.setStr(ctx, "app_route_mode", mode)
                         }
-
+                    }
+                    item {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             OutlinedButton(
                                 onClick = {
@@ -258,7 +260,8 @@ fun SettingsTabScreen(
                                 modifier = Modifier.weight(1f)
                             ) { Text("Импорт") }
                         }
-
+                    }
+                    item {
                         OutlinedTextField(
                             value = appSearch,
                             onValueChange = { appSearch = it },
@@ -267,13 +270,14 @@ fun SettingsTabScreen(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
+                    }
+                    item {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(showSystemApps, { showSystemApps = it })
                             Text("Системные приложения", color = palette.textPrimary)
                         }
-                        val filteredApps = installedApps.filter {
-                            appSearch.isBlank() || it.first.contains(appSearch, true) || it.second.contains(appSearch, true)
-                        }
+                    }
+                    item {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             TextButton(onClick = {
                                 val updated = selectedApps + filteredApps.map { it.second }.toSet()
@@ -286,53 +290,57 @@ fun SettingsTabScreen(
                                 NexRayStore.setSelectedApps(ctx, updated)
                             }, modifier = Modifier.weight(1f)) { Text("Снять все") }
                         }
-                        if (appsLoading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = palette.surface),
-                            shape = RoundedCornerShape(20.dp),
-                            modifier = Modifier.fillMaxWidth().weight(1f)
-                        ) {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                items(filteredApps, key = { it.second }) { (label, pkg, icon) ->
-                                    val checked = pkg in selectedApps
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(if (checked) accent.copy(alpha = 0.14f) else Color.Transparent)
-                                            .clickable {
-                                                val updated = if (checked) selectedApps - pkg else selectedApps + pkg
-                                                selectedApps = updated
-                                                if (appRouteMode == "all" && updated.isNotEmpty()) {
-                                                    appRouteMode = "include"
-                                                    NexRayStore.setStr(ctx, "app_route_mode", "include")
-                                                }
-                                                NexRayStore.setSelectedApps(ctx, updated)
-                                            }
-                                            .padding(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        if (icon != null) Image(icon, null, Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)))
-                                        else Icon(Icons.Default.Android, null, tint = accent, modifier = Modifier.size(36.dp))
-                                        Spacer(Modifier.width(10.dp))
-                                        Column(Modifier.weight(1f)) {
-                                            Text(label, color = palette.textPrimary, fontSize = 14.sp, maxLines = 1)
-                                            Text(pkg, color = palette.textSecondary, fontSize = 11.sp, maxLines = 1)
-                                        }
-                                        Checkbox(checked, null)
+                    }
+                    if (appsLoading) item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
+                    items(filteredApps, key = { it.second }) { (label, pkg, icon) ->
+                        val checked = pkg in selectedApps
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(palette.surface)
+                                .then(if (checked) Modifier.background(accent.copy(alpha = 0.14f), RoundedCornerShape(14.dp)) else Modifier)
+                                .clickable {
+                                    val updated = if (checked) selectedApps - pkg else selectedApps + pkg
+                                    selectedApps = updated
+                                    if (appRouteMode == "all" && updated.isNotEmpty()) {
+                                        appRouteMode = "include"
+                                        NexRayStore.setStr(ctx, "app_route_mode", "include")
                                     }
+                                    NexRayStore.setSelectedApps(ctx, updated)
                                 }
+                                .padding(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (icon != null) Image(icon, null, Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)))
+                            else Icon(Icons.Default.Android, null, tint = accent, modifier = Modifier.size(36.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(label, color = palette.textPrimary, fontSize = 14.sp, maxLines = 1)
+                                Text(pkg, color = palette.textSecondary, fontSize = 11.sp, maxLines = 1)
                             }
+                            Checkbox(checked, null)
                         }
                     }
-
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp)
+                        .navigationBarsPadding(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Spacer(Modifier.height(6.dp))
+                    when (subScreen) {
                     "appearance" -> {
                         SettingsLabel("ТЕМА ПРИЛОЖЕНИЯ")
-                        SettingsOptionCard(listOf("system" to "Системная", "dark" to "Тёмная", "light" to "Светлая"), themeMode, onThemeModeChange)
+                        SettingsOptionCard(
+                            listOf("system" to "Системная", "dark" to "Тёмная", "light" to "Светлая"),
+                            themeMode,
+                            onSelected = onThemeModeChange
+                        )
                         SettingsSwitch("AMOLED чёрный", "Чистый чёрный фон в тёмной теме", amoledBlack, accent) {
                             amoledBlack = it
                             NexRayStore.setBool(ctx, "amoled_black", it)
@@ -413,7 +421,16 @@ fun SettingsTabScreen(
                         SettingsLabel("DNS и DoH")
                         SettingsOptionCard(
                             listOf("system" to "Системный DNS", "cf_google" to "Cloudflare + Google", "cloudflare" to "Cloudflare", "google" to "Google", "quad9" to "Quad9", "adguard" to "AdGuard", "custom" to "Свой DNS"),
-                            dnsMode
+                            dnsMode,
+                            descriptions = mapOf(
+                                "system" to "Автоматически из сети",
+                                "cf_google" to "1.1.1.1, 8.8.8.8",
+                                "cloudflare" to "1.1.1.1, 1.0.0.1",
+                                "google" to "8.8.8.8, 8.8.4.4",
+                                "quad9" to "9.9.9.9, 149.112.112.112",
+                                "adguard" to "94.140.14.14, 94.140.15.15",
+                                "custom" to customDns
+                            )
                         ) { mode ->
                             if (mode == "custom") {
                                 tempInput = customDns
@@ -592,6 +609,7 @@ fun SettingsTabScreen(
                 }
                 Spacer(Modifier.height(110.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()))
             }
+            }
         }
     } else {
         Column(
@@ -761,8 +779,14 @@ fun SettingsTabScreen(
         ModalBottomSheet(onDismissRequest = { showUrlSchemesSheet = false }, containerColor = palette.surface) {
             Column(modifier = Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Схемы URL-адресов", color = palette.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                listOf("nexray://connect", "nexray://disconnect", "nexray://toggle", "nexray://add/{url}", "nexray://import/{base64}").forEach { scheme ->
-                    SettingsSummaryCard(Icons.Default.Link, accent, scheme, "Копировать") {
+                listOf(
+                    "nexray://connect" to "Включить VPN",
+                    "nexray://disconnect" to "Отключить VPN",
+                    "nexray://toggle" to "Переключить VPN",
+                    "nexray://add/{url}" to "Добавить подписку/сервер",
+                    "nexray://import/{base64}" to "Импорт из Base64"
+                ).forEach { (scheme, description) ->
+                    SettingsSummaryCard(Icons.Default.Link, accent, scheme, "Копировать", subtitle = description) {
                         clipboard.setText(AnnotatedString(scheme))
                     }
                 }
@@ -773,9 +797,9 @@ fun SettingsTabScreen(
 }
 
 private fun appRouteModeValue(mode: String, count: Int): String = when (mode) {
-    "include" -> "Прокси ($count)"
-    "exclude" -> "Обход ($count)"
-    else -> "Выкл"
+    "include" -> "С VPN ($count)"
+    "exclude" -> "Без VPN ($count)"
+    else -> "Выкл (все с VPN)"
 }
 
 @Composable
@@ -818,6 +842,7 @@ private fun SettingsLabel(label: String) {
 private fun SettingsOptionCard(
     options: List<Pair<String, String>>,
     selected: String,
+    descriptions: Map<String, String> = emptyMap(),
     onSelected: (String) -> Unit
 ) {
     val palette = LocalAppColors.current
@@ -837,7 +862,12 @@ private fun SettingsOptionCard(
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(label, color = if (selected == key) palette.accent else palette.textPrimary, fontSize = 14.sp, fontWeight = if (selected == key) FontWeight.SemiBold else FontWeight.Medium, modifier = Modifier.weight(1f))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(label, color = if (selected == key) palette.accent else palette.textPrimary, fontSize = 14.sp, fontWeight = if (selected == key) FontWeight.SemiBold else FontWeight.Medium)
+                        descriptions[key]?.takeIf { it.isNotBlank() }?.let {
+                            Text(it, color = palette.textSecondary, fontSize = 12.sp)
+                        }
+                    }
                     if (selected == key) Icon(Icons.Default.Check, null, tint = palette.accent, modifier = Modifier.size(18.dp))
                 }
             }
@@ -851,6 +881,7 @@ private fun SettingsSummaryCard(
     iconColor: Color,
     title: String,
     value: String,
+    subtitle: String? = null,
     onClick: () -> Unit
 ) {
     val palette = LocalAppColors.current
@@ -868,7 +899,10 @@ private fun SettingsSummaryCard(
                 contentAlignment = Alignment.Center
             ) { Icon(icon, null, tint = iconColor, modifier = Modifier.size(19.dp)) }
             Spacer(Modifier.width(12.dp))
-            Text(title, color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                subtitle?.let { Text(it, color = palette.textSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
             Text(value, color = palette.textSecondary, fontSize = 12.sp, maxLines = 1)
             Spacer(Modifier.width(4.dp))
             Icon(Icons.Default.ChevronRight, null, tint = palette.textSecondary, modifier = Modifier.size(18.dp))

@@ -35,8 +35,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -116,7 +118,13 @@ fun NexRayMainApp(
 ) {
     val ctx = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    val hapticFeedback = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
+    val performHapticFeedback = {
+        if (NexRayStore.getBool(ctx, "vibration_enabled", true)) {
+            hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
 
     var currentTab by remember { mutableIntStateOf(0) }
     var themeMode by remember { mutableStateOf(NexRayStore.getThemeMode(ctx)) }
@@ -459,7 +467,10 @@ fun NexRayMainApp(
                         },
                         onOpenSettings = { currentTab = 2 },
                         onPingAll = { pingAll() },
-                        onTogglePower = { startOrStop() },
+                        onTogglePower = {
+                            performHapticFeedback()
+                            startOrStop()
+                        },
                         onShowAdd = { showAddDialog = true },
                         onPaste = { clipboard.getText()?.text?.let { importText(it) } },
                         onScanQr = { startQrScan(fillDialogOnly = false) }
@@ -545,7 +556,10 @@ fun NexRayMainApp(
                                     .weight(1f)
                                     .clip(RoundedCornerShape(18.dp))
                                     .background(if (active) accent.copy(alpha = 0.16f) else Color.Transparent)
-                                    .clickable { currentTab = idx }
+                                    .clickable {
+                                        performHapticFeedback()
+                                        currentTab = idx
+                                    }
                                     .padding(vertical = 6.dp)
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {

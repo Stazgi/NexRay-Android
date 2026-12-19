@@ -36,6 +36,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -117,6 +119,7 @@ fun NexRayMainApp(
     onThemeUpdated: (Boolean) -> Unit = {}
 ) {
     val ctx = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val clipboard = LocalClipboardManager.current
     val hapticFeedback = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -219,6 +222,9 @@ fun NexRayMainApp(
     }
 
     fun startOrStop() {
+        if (NexRayStore.getBool(ctx, "vibration_enabled", true)) {
+           haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
         if (isConnected) {
             ctx.startService(Intent(ctx, NexRayVpnService::class.java).apply { action = NexRayVpnService.ACTION_STOP })
             isConnected = false
@@ -557,9 +563,11 @@ fun NexRayMainApp(
                                     .clip(RoundedCornerShape(18.dp))
                                     .background(if (active) accent.copy(alpha = 0.16f) else Color.Transparent)
                                     .clickable {
-                                        performHapticFeedback()
+                                        if (NexRayStore.getBool(ctx, "vibration_enabled", true)) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
                                         currentTab = idx
-                                    }
+                                     }                          
                                     .padding(vertical = 6.dp)
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -576,7 +584,7 @@ fun NexRayMainApp(
                         }
                     }
                 }
-                    if (showAddDialog) {
+                if (showAddDialog) {
                     ModalBottomSheet(
                         onDismissRequest = { showAddDialog = false },
                         containerColor = palette.surface,

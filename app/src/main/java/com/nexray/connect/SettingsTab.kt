@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -71,6 +72,7 @@ fun SettingsTabScreen(
     val clipboard = LocalClipboardManager.current
     val palette = LocalAppColors.current
     val hwid = remember { NexRayStore.getHwid(ctx) }
+    val coroutineScope = rememberCoroutineScope()
 
     var subScreen by remember { mutableStateOf<String?>(null) }
     var showResetDialog by remember { mutableStateOf(false) }
@@ -135,28 +137,36 @@ fun SettingsTabScreen(
 
     val backupExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
-            runCatching {
-                val json = createSettingsBackup(ctx)
-                ctx.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
-                    ?: error("Не удалось открыть файл")
-            }.onSuccess {
-                android.widget.Toast.makeText(ctx, "Резервная копия сохранена", android.widget.Toast.LENGTH_SHORT).show()
-            }.onFailure {
-                android.widget.Toast.makeText(ctx, "Ошибка экспорта", android.widget.Toast.LENGTH_SHORT).show()
+            coroutineScope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        val json = createSettingsBackup(ctx)
+                        ctx.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) }
+                            ?: error("Не удалось открыть файл")
+                    }
+                }.onSuccess {
+                    android.widget.Toast.makeText(ctx, "Резервная копия сохранена", android.widget.Toast.LENGTH_SHORT).show()
+                }.onFailure {
+                    android.widget.Toast.makeText(ctx, "Ошибка экспорта", android.widget.Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
     val backupImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
-            runCatching {
-                val json = ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                    ?: error("Не удалось открыть файл")
-                restoreSettingsBackup(ctx, json)
-            }.onSuccess {
-                android.widget.Toast.makeText(ctx, "Резервная копия импортирована", android.widget.Toast.LENGTH_SHORT).show()
-                (ctx as? Activity)?.recreate()
-            }.onFailure {
-                android.widget.Toast.makeText(ctx, "Ошибка импорта", android.widget.Toast.LENGTH_SHORT).show()
+            coroutineScope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        val json = ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                            ?: error("Не удалось открыть файл")
+                        restoreSettingsBackup(ctx, json)
+                    }
+                }.onSuccess {
+                    android.widget.Toast.makeText(ctx, "Резервная копия импортирована", android.widget.Toast.LENGTH_SHORT).show()
+                    (ctx as? Activity)?.recreate()
+                }.onFailure {
+                    android.widget.Toast.makeText(ctx, "Ошибка импорта", android.widget.Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }
@@ -233,28 +243,32 @@ fun SettingsTabScreen(
                             OutlinedButton(
                                 onClick = {
                                     val text = clipboard.getText()?.text?.trim().orEmpty()
-                                    runCatching {
-                                        val packages = if (text.startsWith("{")) {
-                                            val root = JSONObject(text)
-                                            appRouteMode = root.optString("mode", appRouteMode)
-                                            NexRayStore.setStr(ctx, "app_route_mode", appRouteMode)
-                                            val arr = root.optJSONArray("packages") ?: JSONArray()
-                                            buildSet {
-                                                for (i in 0 until arr.length()) add(arr.optString(i))
+                                    coroutineScope.launch {
+                                        runCatching {
+                                            withContext(Dispatchers.IO) {
+                                                val packages = if (text.startsWith("{")) {
+                                                    val root = JSONObject(text)
+                                                    appRouteMode = root.optString("mode", appRouteMode)
+                                                    NexRayStore.setStr(ctx, "app_route_mode", appRouteMode)
+                                                    val arr = root.optJSONArray("packages") ?: JSONArray()
+                                                    buildSet {
+                                                        for (i in 0 until arr.length()) add(arr.optString(i))
+                                                    }
+                                                } else text.lines().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+                                                val installed = ctx.packageManager.getInstalledApplications(0).map { it.packageName }.toSet()
+                                                val filtered = packages.intersect(installed)
+                                                selectedApps = filtered
+                                                NexRayStore.setSelectedApps(ctx, filtered)
+                                                if (appRouteMode == "all" && filtered.isNotEmpty()) {
+                                                    appRouteMode = "include"
+                                                    NexRayStore.setStr(ctx, "app_route_mode", "include")
+                                                }
                                             }
-                                        } else text.lines().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
-                                        val installed = ctx.packageManager.getInstalledApplications(0).map { it.packageName }.toSet()
-                                        val filtered = packages.intersect(installed)
-                                        selectedApps = filtered
-                                        NexRayStore.setSelectedApps(ctx, filtered)
-                                        if (appRouteMode == "all" && filtered.isNotEmpty()) {
-                                            appRouteMode = "include"
-                                            NexRayStore.setStr(ctx, "app_route_mode", "include")
+                                        }.onSuccess {
+                                            android.widget.Toast.makeText(ctx, "Выбор приложений импортирован", android.widget.Toast.LENGTH_SHORT).show()
+                                        }.onFailure {
+                                            android.widget.Toast.makeText(ctx, "Некорректные данные импорта", android.widget.Toast.LENGTH_SHORT).show()
                                         }
-                                    }.onSuccess {
-                                        android.widget.Toast.makeText(ctx, "Выбор приложений импортирован", android.widget.Toast.LENGTH_SHORT).show()
-                                    }.onFailure {
-                                        android.widget.Toast.makeText(ctx, "Некорректные данные импорта", android.widget.Toast.LENGTH_SHORT).show()
                                     }
                                 },
                                 modifier = Modifier.weight(1f)
@@ -583,8 +597,11 @@ fun SettingsTabScreen(
                             backupExportLauncher.launch("nexray-backup.json")
                         }
                         SettingsSummaryCard(Icons.Default.ContentCopy, accent, "Копировать ссылку", "Буфер обмена") {
-                            clipboard.setText(AnnotatedString(createSettingsBackup(ctx)))
-                            android.widget.Toast.makeText(ctx, "Резервная копия скопирована", android.widget.Toast.LENGTH_SHORT).show()
+                            coroutineScope.launch {
+                                val backupText = withContext(Dispatchers.IO) { createSettingsBackup(ctx) }
+                                clipboard.setText(AnnotatedString(backupText))
+                                android.widget.Toast.makeText(ctx, "Резервная копия скопирована", android.widget.Toast.LENGTH_SHORT).show()
+                            }
                         }
                         SettingsLabel("Восстановить")
                         SettingsSummaryCard(Icons.Default.FileDownload, Color(0xFF38BDF8), "Выбрать файл", "JSON") {

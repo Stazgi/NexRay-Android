@@ -204,29 +204,26 @@ fun NexRayMainApp(
                 }
             }
         }
-    }
-        
-        fun launchVpnService(server: ServerItem? = selected) {
+    }       
+    fun launchVpnService(server: ServerItem? = selected) {
         val srv = server ?: return
         val intent = Intent(ctx, NexRayVpnService::class.java).apply {
             action = NexRayVpnService.ACTION_START
             putExtra("vless_url", srv.rawUrl)
+            putExtra("server_name", srv.name)
             putExtra("bypass_ru", bypassRu)
             putExtra("bypass_lan", bypassLan)
             putExtra("dns_mode", dnsMode)
         }
         ctx.startForegroundService(intent)
     }
-
     val vpnLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         if (res.resultCode == Activity.RESULT_OK) launchVpnService()
     }
-
     fun proceedWithVpn() {
         val prep = VpnService.prepare(ctx)
         if (prep != null) vpnLauncher.launch(prep) else launchVpnService()
     }
-
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) {

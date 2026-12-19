@@ -11,6 +11,7 @@ import android.net.TrafficStats
 import android.net.Uri
 import android.net.VpnService
 import android.os.Bundle
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -67,7 +68,7 @@ data class AppPalette(
 val LocalAppColors = staticCompositionLocalOf {
     AppPalette(
         isDark = true,
-        bg = Color(0xFF0F1115),
+        bg = if (NexRayStore.getBool(ctx, "amoled_black", false)) Color.Black else Color(0xFF0F1115),
         surface = Color(0xFF171A21),
         nav = Color(0xFF171A21),
         textPrimary = Color(0xFFF1F3F9),
@@ -417,10 +418,13 @@ fun NexRayMainApp(
     }
                 
         MaterialTheme(
-            colorScheme = if (isDark) {
-                darkColorScheme(background = palette.bg, surface = palette.surface)
-            } else {
-                lightColorScheme(background = palette.bg, surface = palette.surface)
+            colorScheme = when {
+                Build.VERSION.SDK_INT >= 31 && NexRayStore.getBool(ctx, "material_you", false) && isDark ->
+                    dynamicDarkColorScheme(ctx)
+                Build.VERSION.SDK_INT >= 31 && NexRayStore.getBool(ctx, "material_you", false) ->
+                    dynamicLightColorScheme(ctx)
+                isDark -> darkColorScheme(background = palette.bg, surface = palette.surface)
+                else -> lightColorScheme(background = palette.bg, surface = palette.surface)
             }
         ) {
             Box(
@@ -522,7 +526,7 @@ fun NexRayMainApp(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .padding(horizontal = 28.dp, vertical = 10.dp)
+                        .padding(start = 16.dp, end = 16.dp, top = 8.dp)
                         .border(1.dp, palette.stroke, RoundedCornerShape(22.dp))
                         .fillMaxWidth()
                 ) {
@@ -729,7 +733,10 @@ fun HomeTabScreen(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 20.dp),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 136.dp),
+        contentPadding = PaddingValues(
+            top = 12.dp,
+            bottom = 110.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        ),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {

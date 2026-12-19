@@ -164,7 +164,11 @@ class NexRayVpnService : VpnService() {
         }
         val notif = NotificationCompat.Builder(this, channelId)
             .setContentTitle("NexRay")
-            .setContentText("Туннель активен")
+            .setContentText(
+                if (NexRayStore.getBool(this, "notification_speed", false))
+                    "Туннель активен • скорость обновляется"
+                else "Туннель активен"
+            )
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .build()
 
@@ -235,11 +239,15 @@ class NexRayVpnService : VpnService() {
             }
 
             val dnsList = resolveDnsServers(ctx)
+            val killSwitch = NexRayStore.getBool(ctx, "kill_switch", false)
             val builder = Builder()
                 .setSession("NexRay")
                 .addAddress("10.0.0.2", 24)
                 .addRoute("0.0.0.0", 0)
                 .setMtu(mtu)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                runCatching { builder.setBlocking(killSwitch) }
+            }
 
             if (ipMode == "ipv6" || ipMode == "auto") {
                 runCatching {
@@ -344,6 +352,8 @@ class NexRayVpnService : VpnService() {
         routeOnly: Boolean
     ): JSONArray {
         val socksSettings = JSONObject().put("udp", !blockUdp)
+        val ctx = applicationContext
+        val sniffingEnabled = NexRayStore.getBool(ctx, "sniffing_enabled", true)
         if (socksAuth) {
             socksSettings.put("auth", "password").put("accounts", JSONArray().put(
                 JSONObject().put("user", socksUser).put("pass", socksPass)
@@ -358,7 +368,7 @@ class NexRayVpnService : VpnService() {
         }
 
         val sniffing = JSONObject()
-            .put("enabled", true)
+            .put("enabled", sniffingEnabled)
             .put("destOverride", JSONArray().put("http").put("tls").put("quic"))
             .put("routeOnly", routeOnly)
 

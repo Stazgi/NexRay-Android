@@ -197,10 +197,15 @@ fun ServersTabScreen(
     }
 
     val filtered = remember(servers, search, selectedProto) {
-        servers.filter { srv ->
+        val matches = servers.filter { srv ->
             val matchSearch = search.isBlank() || srv.name.contains(search, ignoreCase = true)
             val matchProto = selectedProto == "Все" || detectProtocolName(srv.rawUrl).equals(selectedProto, ignoreCase = true)
             matchSearch && matchProto
+        }
+        when (NexRayStore.getStr(ctx, "server_sort", "default")) {
+            "ping" -> matches.sortedBy { it.pingMs?.takeIf { ms -> ms > 0 } ?: Int.MAX_VALUE }
+            "name" -> matches.sortedBy { it.name.lowercase() }
+            else -> matches
         }
     }
 
@@ -303,7 +308,9 @@ fun ServersTabScreen(
         LazyColumn(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(bottom = 136.dp)
+            contentPadding = PaddingValues(
+                bottom = 110.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            )
         ) {
             subs.forEach { subInfo ->
                 val subServers = filtered.filter { it.isFromSub && it.subUrl.trimEnd('/') == subInfo.url.trimEnd('/') }

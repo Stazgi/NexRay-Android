@@ -8,6 +8,9 @@ import android.content.pm.ApplicationInfo
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -67,6 +70,7 @@ fun SettingsTabScreen(
     val hwid = remember { NexRayStore.getHwid(ctx) }
 
     var openSection by remember { mutableStateOf("") }
+    var subScreen by remember { mutableStateOf<String?>(null) }
 
     var appRouteMode by remember { mutableStateOf(NexRayStore.getStr(ctx, "app_route_mode", "all")) }
     var selectedApps by remember { mutableStateOf(NexRayStore.getSelectedApps(ctx)) }
@@ -117,6 +121,25 @@ fun SettingsTabScreen(
     var disconnectOnLock by remember { mutableStateOf(NexRayStore.getBool(ctx, "disconnect_on_lock", false)) }
     var memoryMonitoring by remember { mutableStateOf(NexRayStore.getBool(ctx, "memory_monitoring", false)) }
     var sendHwid by remember { mutableStateOf(NexRayStore.getBool(ctx, "send_hwid", true)) }
+    var amoledBlack by remember { mutableStateOf(NexRayStore.getBool(ctx, "amoled_black", false)) }
+    var materialYou by remember { mutableStateOf(NexRayStore.getBool(ctx, "material_you", false)) }
+    var connectionStyle by remember { mutableStateOf(NexRayStore.getStr(ctx, "connection_style", "classic")) }
+    var pinPowerButton by remember { mutableStateOf(NexRayStore.getBool(ctx, "pin_power_button", false)) }
+    var vibrationEnabled by remember { mutableStateOf(NexRayStore.getBool(ctx, "vibration_enabled", true)) }
+    var tileServerStatus by remember { mutableStateOf(NexRayStore.getBool(ctx, "tile_server_status", true)) }
+    var killSwitch by remember { mutableStateOf(NexRayStore.getBool(ctx, "kill_switch", false)) }
+    var tunnelMode by remember { mutableStateOf(NexRayStore.getStr(ctx, "tunnel_mode", "tun_proxy")) }
+    var routingMode by remember { mutableStateOf(NexRayStore.getStr(ctx, "routing_mode", "bypass_lan")) }
+    var notificationSpeed by remember { mutableStateOf(NexRayStore.getBool(ctx, "notification_speed", false)) }
+    var providerInterval by remember { mutableIntStateOf(NexRayStore.getInt(ctx, "provider_interval", 6)) }
+    var updateAtStart by remember { mutableStateOf(NexRayStore.getBool(ctx, "update_at_start", false)) }
+    var pingAtStart by remember { mutableStateOf(NexRayStore.getBool(ctx, "ping_at_start", false)) }
+    var pingAtUpdate by remember { mutableStateOf(NexRayStore.getBool(ctx, "ping_at_update", false)) }
+    var userAgent by remember { mutableStateOf(NexRayStore.getStr(ctx, "user_agent", "NexRay/1.0.0/android")) }
+    var serverSort by remember { mutableStateOf(NexRayStore.getStr(ctx, "server_sort", "default")) }
+    var sniffingEnabled by remember { mutableStateOf(NexRayStore.getBool(ctx, "sniffing_enabled", true)) }
+    var excludedRoutes by remember { mutableStateOf(NexRayStore.getStr(ctx, "excluded_routes", "")) }
+    var logRetention by remember { mutableStateOf(NexRayStore.getStr(ctx, "log_retention", "24h")) }
     var tempInput by remember { mutableStateOf("") }
     var tileMsg by remember { mutableStateOf("") }
     val backupExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -146,6 +169,262 @@ fun SettingsTabScreen(
             }
         }
     }
+    if (subScreen != null) {
+        val title = when (subScreen) {
+            "appearance" -> "Оформление"
+            "connection" -> "Соединение"
+            "tunnel" -> "Туннель"
+            "providers" -> "Настройки провайдеров"
+            "backup" -> "Резервное копирование"
+            "advanced" -> "Расширенные настройки"
+            "about" -> "О приложении"
+            else -> "Настройки"
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(palette.bg)
+                .statusBarsPadding()
+        ) {
+            SettingsSubScreenHeader(title = title, accent = accent, onBack = { subScreen = null }) { subScreen = null }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .navigationBarsPadding(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Spacer(Modifier.height(6.dp))
+                when (subScreen) {
+                    "appearance" -> {
+                        SettingsSectionLabel("ТЕМА ПРИЛОЖЕНИЯ")
+                        SettingsOptionCard(
+                            options = listOf("system" to "Системная", "dark" to "Тёмная", "light" to "Светлая"),
+                            selected = themeMode,
+                            onSelected = onThemeModeChange
+                        )
+                        SettingsSwitchRow("AMOLED чёрный", "Чистый чёрный фон в тёмной теме", amoledBlack, accent) {
+                            amoledBlack = it; NexRayStore.setBool(ctx, "amoled_black", it)
+                            if (it) (ctx as? Activity)?.recreate()
+                        }
+                        if (Build.VERSION.SDK_INT >= 31) {
+                            SettingsSwitchRow("Material You", "Использовать цвета обоев системы", materialYou, accent) {
+                                materialYou = it; NexRayStore.setBool(ctx, "material_you", it)
+                                (ctx as? Activity)?.recreate()
+                            }
+                        }
+                        SettingsSectionLabel("СТИЛЬ ПОДКЛЮЧЕНИЯ")
+                        SettingsOptionCard(
+                            options = listOf("classic" to "Классический", "compact" to "Компактный"),
+                            selected = connectionStyle,
+                            onSelected = { connectionStyle = it; NexRayStore.setStr(ctx, "connection_style", it) }
+                        )
+                        SettingsSwitchRow("Закрепить кнопку подключения", "Показывать кнопку поверх списка", pinPowerButton, accent) {
+                            pinPowerButton = it; NexRayStore.setBool(ctx, "pin_power_button", it)
+                        }
+                        SettingsSwitchRow("Вибрация", "Виброотклик при нажатиях", vibrationEnabled, accent) {
+                            vibrationEnabled = it; NexRayStore.setBool(ctx, "vibration_enabled", it)
+                            if (it) {
+                                val vibrator = if (Build.VERSION.SDK_INT >= 31) (ctx.getSystemService(VibratorManager::class.java))?.defaultVibrator else ctx.getSystemService(Vibrator::class.java)
+                                if (Build.VERSION.SDK_INT >= 26) vibrator?.vibrate(VibrationEffect.createOneShot(25, VibrationEffect.DEFAULT_AMPLITUDE))
+                            }
+                        }
+                    }
+                    "connection" -> {
+                        SettingsSectionLabel("ПЛИТКА В ШТОРКЕ")
+                        SettingsSummaryCard(
+                            icon = Icons.Default.AddToHomeScreen,
+                            iconColor = Color(0xFF10B981),
+                            title = "Добавить NexRay в шторку",
+                            value = "Добавить",
+                            onClick = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    ctx.getSystemService(StatusBarManager::class.java)?.requestAddTileService(
+                                        ComponentName(ctx, NexRayTileService::class.java),
+                                        "NexRay",
+                                        Icon.createWithResource(ctx, android.R.drawable.ic_lock_lock),
+                                        ctx.mainExecutor
+                                    ) { res -> tileMsg = if (res == 1 || res == 2) "Плитка добавлена" else "Откройте шторку" }
+                                }
+                            }
+                        )
+                        SettingsSwitchRow("Сервер и статус", "Показывать сервер и состояние в плитке", tileServerStatus, accent) {
+                            tileServerStatus = it; NexRayStore.setBool(ctx, "tile_server_status", it)
+                        }
+                        SettingsSectionLabel("ПОДКЛЮЧЕНИЕ")
+                        SettingsSwitchRow("Автоподключение", "При запуске приложения", autoConnect, accent, onAutoConnectChange)
+                        SettingsSwitchRow("Автоподключение при загрузке", "После включения устройства", autoBoot, accent) {
+                            autoBoot = it; NexRayStore.setBool(ctx, "auto_boot", it)
+                        }
+                        SettingsSwitchRow("Kill Switch", "Блокировать интернет без туннеля", killSwitch, accent) {
+                            killSwitch = it; NexRayStore.setBool(ctx, "kill_switch", it)
+                        }
+                        SettingsSwitchRow("Разрешить LAN подключения", "Исключить локальную сеть из туннеля", bypassLan, accent, onBypassLanChange)
+                    }
+                    "tunnel" -> {
+                        SettingsSectionLabel("ОСНОВНЫЕ ПАРАМЕТРЫ")
+                        SettingsOptionCard(
+                            options = listOf("tun_proxy" to "TUN + Proxy", "tun" to "TUN Only", "proxy" to "Proxy Only"),
+                            selected = tunnelMode,
+                            onSelected = { tunnelMode = it; NexRayStore.setStr(ctx, "tunnel_mode", it); proxyOnly = it == "proxy"; NexRayStore.setBool(ctx, "proxy_only", proxyOnly) }
+                        )
+                        SettingsSectionLabel("МАРШРУТИЗАЦИЯ")
+                        SettingsOptionCard(
+                            options = listOf("global" to "Глобальный", "bypass_lan" to "Обход LAN", "bypass_ru" to "Обход РФ", "custom" to "Свои правила"),
+                            selected = routingMode,
+                            onSelected = { routingMode = it; NexRayStore.setStr(ctx, "routing_mode", it) }
+                        )
+                        SettingsSwitchRow("Скорость в уведомлении", "Показывать текущую скорость", notificationSpeed, accent) {
+                            notificationSpeed = it; NexRayStore.setBool(ctx, "notification_speed", it)
+                        }
+                        SettingsSwitchRow("Держать устройство активным", "Удерживать wakelock", wakeLock, accent) {
+                            wakeLock = it; NexRayStore.setBool(ctx, "wake_lock", it)
+                        }
+                        SettingsSwitchRow("Фрагментирование", "Обход DPI через фрагментацию TLS", useFragment, accent) {
+                            useFragment = it; NexRayStore.setBool(ctx, "use_fragment", it)
+                        }
+                        if (useFragment) {
+                            SettingsOptionCard(listOf("tlshello" to "tlshello", "1-3" to "1-3", "1-2" to "1-2"), fragPackets) {
+                                fragPackets = it; NexRayStore.setStr(ctx, "frag_packets", it)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                OutlinedTextField(value = fragLen, onValueChange = { fragLen = it; NexRayStore.setStr(ctx, "frag_len", it) }, label = { Text("Length") }, singleLine = true, modifier = Modifier.weight(1f))
+                                OutlinedTextField(value = fragInt, onValueChange = { fragInt = it; NexRayStore.setStr(ctx, "frag_int", it) }, label = { Text("Interval") }, singleLine = true, modifier = Modifier.weight(1f))
+                            }
+                        }
+                        SettingsSwitchRow("Мультиплексирование (Mux)", "Объединение соединений", useMux, accent) {
+                            useMux = it; NexRayStore.setBool(ctx, "use_mux", it)
+                        }
+                        SettingsSectionLabel("ТИП IP")
+                        SettingsOptionCard(listOf("auto" to "Авто", "ipv4" to "IPv4", "ipv6" to "IPv6"), ipMode) {
+                            ipMode = it; NexRayStore.setStr(ctx, "ip_mode", it)
+                        }
+                        SettingsSectionLabel("DNS")
+                        SettingsOptionCard(listOf("cf_google" to "Cloudflare + Google", "system" to "Системный", "custom" to "Свой"), dnsMode) { onDnsModeChange(it) }
+                        SettingsSectionLabel("MTU ТУННЕЛЯ")
+                        SettingsOptionCard(listOf("1500" to "1500", "1420" to "1420", "1380" to "1380", "1280" to "1280"), mtuVal.toString()) {
+                            val v = it.toIntOrNull() ?: 1500; mtuVal = v; NexRayStore.setInt(ctx, "mtu_val", v)
+                        }
+                        SettingsSectionLabel("ПРОКСИ И ПОРТЫ")
+                        SettingsSwitchRow("Скрыть значок (proxy-only)", "Локальный SOCKS5/HTTP без VPN", proxyOnly, accent) {
+                            proxyOnly = it; NexRayStore.setBool(ctx, "proxy_only", it)
+                        }
+                        SettingsSwitchRow("Блокировать UDP", "Отключить UDP-трафик", blockUdp, accent) {
+                            blockUdp = it; NexRayStore.setBool(ctx, "block_udp", it)
+                        }
+                        SettingsSwitchRow("Маршрутизация по домену (routeOnly)", "Использовать SNI/Host", routeOnly, accent) {
+                            routeOnly = it; NexRayStore.setBool(ctx, "route_only", it)
+                        }
+                        SettingsCredentialCard("SOCKS5 авторизация", socksAuth, socksUser, socksPass, socksPort, accent, clipboard) {
+                            socksAuth = it; NexRayStore.setBool(ctx, "socks_auth", it)
+                        }
+                        SettingsCredentialCard("HTTP-прокси авторизация", httpAuth, socksUser, socksPass, socksPort, accent, clipboard) {
+                            httpAuth = it; NexRayStore.setBool(ctx, "http_auth", it)
+                        }
+                        TextButton(onClick = {
+                            NexRayStore.resetSocksAuth(ctx)
+                            socksUser = NexRayStore.getSocksUser(ctx); socksPass = NexRayStore.getSocksPass(ctx)
+                        }) { Text("Сбросить логин/пароль", color = accent) }
+                    }
+                    "providers" -> {
+                        SettingsSwitchRow("Автообновление", "Автоматически обновлять подписки", autoUpdateSub, accent, onAutoUpdateChange)
+                        SettingsOptionCard(listOf("2" to "2ч", "6" to "6ч", "12" to "12ч", "24" to "24ч"), providerInterval.toString()) {
+                            providerInterval = it.toIntOrNull() ?: 6
+                            NexRayStore.setInt(ctx, "provider_interval", providerInterval)
+                        }
+                        SettingsSwitchRow("Обновлять при запуске", "Проверять подписки при запуске", updateAtStart, accent) {
+                            updateAtStart = it; NexRayStore.setBool(ctx, "update_at_start", it)
+                        }
+                        SettingsSwitchRow("Пинг при запуске", "Проверять все серверы после запуска", pingAtStart, accent) {
+                            pingAtStart = it; NexRayStore.setBool(ctx, "ping_at_start", it)
+                        }
+                        SettingsSwitchRow("Пинг при обновлении", "Проверять после обновления подписки", pingAtUpdate, accent) {
+                            pingAtUpdate = it; NexRayStore.setBool(ctx, "ping_at_update", it)
+                        }
+                        SettingsSwitchRow("Отправлять HWID", "Передавать идентификатор устройства", sendHwid, accent) {
+                            sendHwid = it; NexRayStore.setBool(ctx, "send_hwid", it)
+                        }
+                        SettingsSectionLabel("USER-AGENT")
+                        OutlinedTextField(
+                            value = userAgent,
+                            onValueChange = { userAgent = it; NexRayStore.setStr(ctx, "user_agent", it) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        SettingsSectionLabel("СОРТИРОВКА СПИСКА СЕРВЕРОВ")
+                        SettingsOptionCard(
+                            listOf("default" to "По умолчанию", "ping" to "По пингу", "name" to "По имени"),
+                            serverSort
+                        ) { serverSort = it; NexRayStore.setStr(ctx, "server_sort", it) }
+                    }
+                    "backup" -> {
+                        SettingsSectionLabel("СОЗДАТЬ РЕЗЕРВНУЮ КОПИЮ")
+                        SettingsSummaryCard(Icons.Default.FileUpload, Color(0xFF10B981), "Экспортировать", "Файл") {
+                            backupExportLauncher.launch("nexray-backup.json")
+                        }
+                        SettingsSummaryCard(Icons.Default.Link, accent, "Копировать ссылку", "Ссылка") {
+                            runCatching {
+                                val json = createSettingsBackup(ctx)
+                                clipboard.setText(AnnotatedString(json))
+                            }.onSuccess {
+                                android.widget.Toast.makeText(ctx, "Резервная копия скопирована", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        SettingsSectionLabel("ВОССТАНОВИТЬ")
+                        SettingsSummaryCard(Icons.Default.FileDownload, Color(0xFF38BDF8), "Выбрать файл", "JSON") {
+                            backupImportLauncher.launch("application/json")
+                        }
+                    }
+                    "advanced" -> {
+                        SettingsSwitchRow("Анализ трафика", "Sniffing для определения протоколов", sniffingEnabled, accent) {
+                            sniffingEnabled = it; NexRayStore.setBool(ctx, "sniffing_enabled", it)
+                        }
+                        SettingsSectionLabel("ИСКЛЮЧЁННЫЕ МАРШРУТЫ")
+                        OutlinedTextField(
+                            value = excludedRoutes,
+                            onValueChange = { excludedRoutes = it; NexRayStore.setStr(ctx, "excluded_routes", it) },
+                            placeholder = { Text("10.0.0.0/8, 192.168.0.0/16") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        SettingsSectionLabel("ХРАНЕНИЕ ЛОГОВ")
+                        SettingsOptionCard(
+                            listOf("1h" to "1 час", "6h" to "6 часов", "24h" to "24 часа", "7d" to "7 дней"),
+                            logRetention
+                        ) { logRetention = it; NexRayStore.setStr(ctx, "log_retention", it) }
+                    }
+                    "about" -> {
+                        SettingsSectionLabel("ИНФОРМАЦИЯ")
+                        SettingsInfoCard(
+                            listOf(
+                                "Версия приложения" to "1.0.0",
+                                "Версия Xray-core" to "NexRay Core"
+                            )
+                        )
+                        SettingsSectionLabel("ССЫЛКИ")
+                        SettingsSummaryCard(Icons.Default.Policy, palette.textSecondary, "Политика конфиденциальности", "Открыть") {
+                            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com"))) }
+                        }
+                        SettingsSummaryCard(Icons.Default.Send, Color(0xFF38BDF8), "Telegram", "@NexRayCore") {
+                            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/NexRayCore"))) }
+                        }
+                        SettingsSectionLabel("УСТРОЙСТВО")
+                        SettingsInfoCard(
+                            listOf(
+                                "Версия ОС" to Build.VERSION.RELEASE,
+                                "Модель" to "${Build.MANUFACTURER} ${Build.MODEL}",
+                                "HWID" to hwid
+                            )
+                        )
+                        Button(onClick = { clipboard.setText(AnnotatedString(hwid)) }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Копировать HWID")
+                        }
+                    }
+                }
+                Spacer(Modifier.height(110.dp))
+            }
+        }
+    } else {
         Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -187,7 +466,7 @@ fun SettingsTabScreen(
             iconColor = Color(0xFFEAB308),
             title = "Оформление",
             value = when (themeMode) { "light" -> "Светлая"; "system" -> "Системная"; else -> "Тёмная" },
-            onClick = { showThemeDialog = true }
+            onClick = { subScreen = "appearance" }
         )
 
         ExpandableSettingsGroup(
@@ -197,7 +476,7 @@ fun SettingsTabScreen(
             title = "Соединение",
             subtitle = "Настроить",
             expanded = openSection == "connect",
-            onToggle = { openSection = if (openSection == "connect") "" else "connect" }
+            onToggle = { subScreen = "connection" }
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().clickable {
@@ -235,7 +514,7 @@ fun SettingsTabScreen(
             title = "Туннель",
             subtitle = "Настроить",
             expanded = openSection == "routing",
-            onToggle = { openSection = if (openSection == "routing") "" else "routing" }
+            onToggle = { subScreen = "tunnel" }
         ) {
             SimpleSwitchRow("Обход сайтов РФ (.ru / .рф)", "Банки и Госуслуги работают напрямую", bypassRu, accent, onBypassRuChange)
             HorizontalDivider(color = palette.stroke)
@@ -299,7 +578,7 @@ fun SettingsTabScreen(
                     title = "Настройки провайдеров",
                     subtitle = if (autoUpdateSub) "Авто" else "Вручную",
                     expanded = openSection == "providers",
-                    onToggle = { openSection = if (openSection == "providers") "" else "providers" }
+                    onToggle = { subScreen = "providers" }
                 ) {
                     SimpleSwitchRow("Автообновление подписок", "Обновлять серверы при открытии NexRay", autoUpdateSub, accent, onAutoUpdateChange)
                     HorizontalDivider(color = palette.stroke)
@@ -439,7 +718,7 @@ fun SettingsTabScreen(
                     title = "Расширенные настройки",
                     subtitle = "Xray Core",
             expanded = openSection == "xray",
-            onToggle = { openSection = if (openSection == "xray") "" else "xray" }
+                    onToggle = { subScreen = "advanced" }
         ) {
             SimpleSwitchRow("Держать устройство активным", "Удерживать WakeLock (Xiaomi / HyperOS)", wakeLock, accent) {
                 wakeLock = it; NexRayStore.setBool(ctx, "wake_lock", it)
@@ -700,7 +979,7 @@ fun SettingsTabScreen(
             iconColor = Color(0xFFA78BFA),
             title = "О приложении",
             value = "NexRay v1.0.0",
-            onClick = { showAboutDialog = true }
+            onClick = { subScreen = "about" }
         )
         SettingsSummaryCard(
             icon = Icons.Default.Link,
@@ -720,7 +999,7 @@ fun SettingsTabScreen(
                     Color(0xFF10B981),
                     "Резервное копирование",
                     "Экспорт",
-                    { backupExportLauncher.launch("nexray-backup.json") }
+                    { subScreen = "backup" }
                 )
                 HorizontalDivider(color = palette.stroke)
                 SettingsSummaryRow(
@@ -808,7 +1087,12 @@ fun SettingsTabScreen(
                 fontSize = 11.sp
             )
         }
-        Spacer(Modifier.height(136.dp))
+        Spacer(
+            Modifier.height(
+                110.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            )
+        )
+    }
     }
 
     if (showThemeDialog) {
@@ -1203,6 +1487,159 @@ fun SettingsTabScreen(
         }
     }
 }
+
+@Composable
+private fun SettingsSubScreenHeader(
+    title: String,
+    accent: Color,
+    onBack: () -> Unit,
+    onDone: () -> Unit
+) {
+    val palette = LocalAppColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = onBack) {
+            Icon(Icons.Default.ArrowBack, contentDescription = "Назад", tint = palette.textPrimary)
+        }
+        Text(
+            text = title,
+            color = palette.textPrimary,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        TextButton(onClick = onDone) {
+            Text("Готово", color = accent, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun SettingsOptionCard(
+    options: List<Pair<String, String>>,
+    selected: String,
+    onSelected: (String) -> Unit
+) {
+    val palette = LocalAppColors.current
+    Card(
+        colors = CardDefaults.cardColors(containerColor = palette.surface),
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth().border(1.dp, palette.stroke, RoundedCornerShape(20.dp))
+    ) {
+        Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            options.forEach { (key, label) ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (selected == key) palette.accent.copy(alpha = 0.14f) else Color.Transparent)
+                        .clickable { onSelected(key) }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        label,
+                        color = if (selected == key) palette.accent else palette.textPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = if (selected == key) FontWeight.SemiBold else FontWeight.Medium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (selected == key) {
+                        Icon(Icons.Default.Check, contentDescription = null, tint = palette.accent, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    accent: Color,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val palette = LocalAppColors.current
+    Card(
+        colors = CardDefaults.cardColors(containerColor = palette.surface),
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth().border(1.dp, palette.stroke, RoundedCornerShape(20.dp))
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            SimpleSwitchRow(title, subtitle, checked, accent, onCheckedChange)
+        }
+    }
+}
+
+@Composable
+private fun SettingsCredentialCard(
+    title: String,
+    enabled: Boolean,
+    login: String,
+    password: String,
+    port: String,
+    accent: Color,
+    clipboard: androidx.compose.ui.platform.ClipboardManager,
+    onEnabledChange: (Boolean) -> Unit
+) {
+    val palette = LocalAppColors.current
+    var authEnabled by remember(enabled) { mutableStateOf(enabled) }
+    Card(
+        colors = CardDefaults.cardColors(containerColor = palette.surface),
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth().border(1.dp, palette.stroke, RoundedCornerShape(20.dp))
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SimpleSwitchRow(title, "Защита локального порта", authEnabled, accent) {
+                authEnabled = it
+                onEnabledChange(it)
+            }
+            if (authEnabled) {
+                OutlinedTextField(value = login, onValueChange = {}, label = { Text("Логин") }, enabled = false, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = password, onValueChange = {}, label = { Text("Пароль") }, enabled = false, modifier = Modifier.fillMaxWidth())
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(value = "127.0.0.1", onValueChange = {}, label = { Text("Адрес") }, enabled = false, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedTextField(value = port, onValueChange = {}, label = { Text("Порт") }, enabled = false, modifier = Modifier.width(110.dp))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { clipboard.setText(AnnotatedString(login)) }) { Text("Копировать логин", color = accent) }
+                    TextButton(onClick = { clipboard.setText(AnnotatedString(password)) }) { Text("Копировать пароль", color = accent) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsInfoCard(items: List<Pair<String, String>>) {
+    val palette = LocalAppColors.current
+    Card(
+        colors = CardDefaults.cardColors(containerColor = palette.surface),
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth().border(1.dp, palette.stroke, RoundedCornerShape(20.dp))
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            items.forEachIndexed { index, (label, value) ->
+                if (index > 0) HorizontalDivider(color = palette.stroke)
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    Text(label, color = palette.textSecondary, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    Text(value, color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun ExpandableSettingsGroup(
     category: String,

@@ -68,7 +68,7 @@ data class AppPalette(
 val LocalAppColors = staticCompositionLocalOf {
     AppPalette(
         isDark = true,
-        bg = if (NexRayStore.getBool(ctx, "amoled_black", false)) Color.Black else Color(0xFF0F1115),
+        bg = Color(0xFF0F1115),
         surface = Color(0xFF171A21),
         nav = Color(0xFF171A21),
         textPrimary = Color(0xFFF1F3F9),
@@ -135,7 +135,7 @@ fun NexRayMainApp(
         if (isDark) {
             AppPalette(
                 isDark = true,
-                bg = Color(0xFF0F1115),
+                bg = if (NexRayStore.getBool(ctx, "amoled_black", false)) Color.Black else Color(0xFF0F1115),
                 surface = Color(0xFF171A21),
                 nav = Color(0xFF171A21),
                 textPrimary = Color(0xFFF1F3F9),

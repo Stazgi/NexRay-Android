@@ -741,7 +741,7 @@ fun HomeTabScreen(
 ) {
     val ctx = LocalContext.current
     val palette = LocalAppColors.current
-    val activeColor = if (isConnected) Color(0xFF10B981) else accent
+    val activeColor = if (isConnected) Color(0xFF3B82F6) else accent
     val showMemory = remember { NexRayStore.getBool(ctx, "memory_monitoring", false) }
     var appMemoryBytes by remember { mutableStateOf(0L) }
     var providerExpanded by remember { mutableStateOf(true) }
@@ -854,22 +854,22 @@ fun HomeTabScreen(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(148.dp)
+                        .size(160.dp)
                         .clip(CircleShape)
                         .background(
-                            if (isConnected) Color(0xFF10B981).copy(alpha = 0.14f)
+                            if (isConnected) Color(0xFF3B82F6).copy(alpha = 0.14f)
                             else palette.ringOuter
                         )
                         .border(
                             width = 1.dp,
-                            color = if (isConnected) Color(0xFF10B981).copy(alpha = 0.55f) else palette.stroke,
+                            color = if (isConnected) Color(0xFF3B82F6).copy(alpha = 0.55f) else palette.stroke,
                             shape = CircleShape
                         )
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(104.dp)
+                            .size(150.dp)
                             .shadow(if (palette.isDark) 0.dp else 6.dp, CircleShape)
                             .clip(CircleShape)
                             .background(palette.surface)
@@ -884,7 +884,7 @@ fun HomeTabScreen(
                             Icons.Default.PowerSettingsNew,
                             contentDescription = "Power",
                             tint = activeColor,
-                            modifier = Modifier.size(36.dp)
+                            modifier = Modifier.size(42.dp)
                         )
                     }
                 }
@@ -901,7 +901,7 @@ fun HomeTabScreen(
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = if (isConnected) "Подключено" else "Нажмите на кнопку для подключения",
-                    color = if (isConnected) Color(0xFF10B981) else palette.textSecondary,
+                    color = if (isConnected) Color(0xFF3B82F6) else palette.textSecondary,
                     fontSize = 12.sp
                 )
             }

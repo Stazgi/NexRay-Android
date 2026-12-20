@@ -35,6 +35,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -843,14 +844,42 @@ fun HomeTabScreen(
         }
 
         item {
+            val timeStr = String.format(Locale.US, "%02d:%02d:%02d", elapsedSec / 3600, (elapsedSec % 3600) / 60, elapsedSec % 60)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(24.dp)
+                    .alpha(if (isConnected) 1f else 0f),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = activeColor, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(NexRayStore.formatBytes(txBytes), color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Schedule, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text(timeStr, color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.ArrowDownward, contentDescription = null, tint = activeColor, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(NexRayStore.formatBytes(rxBytes), color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+
+        item {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(176.dp)
+                        .size(128.dp)
                         .clip(CircleShape)
                         .background(
                             if (isConnected) Color(0xFF10B981).copy(alpha = 0.14f)
@@ -865,7 +894,7 @@ fun HomeTabScreen(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(144.dp)
+                            .size(104.dp)
                             .shadow(if (palette.isDark) 0.dp else 6.dp, CircleShape)
                             .clip(CircleShape)
                             .background(palette.surface)
@@ -880,12 +909,12 @@ fun HomeTabScreen(
                             Icons.Default.PowerSettingsNew,
                             contentDescription = "Power",
                             tint = activeColor,
-                            modifier = Modifier.size(48.dp)
+                            modifier = Modifier.size(36.dp)
                         )
                     }
                 }
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(
                     text = selected?.name ?: "Сервер не выбран",
                     color = palette.textPrimary,
@@ -902,7 +931,7 @@ fun HomeTabScreen(
                 )
             }
         }
-                item {
+        item {
             if (displayedServers.isEmpty() && activeSub == null) {
                 Column(
                     modifier = Modifier

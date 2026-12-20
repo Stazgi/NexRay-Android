@@ -818,31 +818,6 @@ fun HomeTabScreen(
             }
         }
 
-        if (isConnected) item {
-            val timeStr = String.format(Locale.US, "%02d:%02d:%02d", elapsedSec / 3600, (elapsedSec % 3600) / 60, elapsedSec % 60)
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = activeColor, modifier = Modifier.size(15.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(NexRayStore.formatBytes(txBytes), color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Schedule, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(15.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text(timeStr, color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.ArrowDownward, contentDescription = null, tint = activeColor, modifier = Modifier.size(15.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(NexRayStore.formatBytes(rxBytes), color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                }
-            }
-        }
-
         item {
             val timeStr = String.format(Locale.US, "%02d:%02d:%02d", elapsedSec / 3600, (elapsedSec % 3600) / 60, elapsedSec % 60)
             Row(
@@ -879,7 +854,7 @@ fun HomeTabScreen(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(128.dp)
+                        .size(148.dp)
                         .clip(CircleShape)
                         .background(
                             if (isConnected) Color(0xFF10B981).copy(alpha = 0.14f)
@@ -925,7 +900,7 @@ fun HomeTabScreen(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = if (isConnected) "Подключено • Туннель активен" else "Нажмите на кнопку для подключения",
+                    text = if (isConnected) "Подключено" else "Нажмите на кнопку для подключения",
                     color = if (isConnected) Color(0xFF10B981) else palette.textSecondary,
                     fontSize = 12.sp
                 )

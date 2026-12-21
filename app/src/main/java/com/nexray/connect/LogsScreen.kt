@@ -153,7 +153,7 @@ fun TunnelLogsScreen(
                     DropdownMenu(
                         expanded = levelMenuExpanded,
                         onDismissRequest = { levelMenuExpanded = false },
-                        containerColor = palette.surface
+                        modifier = Modifier.background(palette.surface)
                     ) {
                         logLevels.forEach { (key, label) ->
                             val isSelected = selectedLogLevel == key

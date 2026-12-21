@@ -370,48 +370,6 @@ fun SettingsTabScreen(
                             SettingsSwitch("AMOLED чёрный", "Чистый чёрный фон в тёмной теме", amoledBlack, accent) {
                                 onAmoledBlackChange(it)
                             }
-                            SettingsLabel("АКЦЕНТНЫЙ ЦВЕТ")
-                            Card(
-                                colors = CardDefaults.cardColors(containerColor = palette.surface),
-                                shape = RoundedCornerShape(20.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .border(1.dp, palette.stroke, RoundedCornerShape(20.dp))
-                            ) {
-                                Column(modifier = Modifier.padding(8.dp)) {
-                                    AppThemeConfig.accentPresets.forEach { preset ->
-                                        val isSelected = accentKey == preset.key
-                                        val dotColor = if (palette.isDark) preset.darkColor else preset.lightColor
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .background(if (isSelected) accent.copy(alpha = 0.14f) else Color.Transparent)
-                                                .clickable { onAccentKeyChange(preset.key) }
-                                                .padding(horizontal = 12.dp, vertical = 12.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(16.dp)
-                                                    .clip(CircleShape)
-                                                    .background(dotColor)
-                                            )
-                                            Spacer(Modifier.width(12.dp))
-                                            Text(
-                                                text = preset.title,
-                                                color = if (isSelected) accent else palette.textPrimary,
-                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                                fontSize = 15.sp,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            if (isSelected) {
-                                                Icon(Icons.Default.Check, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
-                                            }
-                                        }
-                                    }
-                                }
-                            }
                             
                         SettingsSwitch("Вибрация", "Виброотклик при нажатиях", vibrationEnabled, accent) {
                             vibrationEnabled = it

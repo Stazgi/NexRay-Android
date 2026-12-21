@@ -335,8 +335,7 @@ fun NexRayMainApp(
                 }
             }
         }
-    }
-    LaunchedEffect(Unit) {
+        LaunchedEffect(Unit) {
         if (servers.isNotEmpty()) pingAll()
         if (autoUpdateSub && subs.isNotEmpty()) {
             subs.forEach { importText(it.url) }

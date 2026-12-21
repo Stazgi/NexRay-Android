@@ -76,7 +76,7 @@ fun SettingsTabScreen(
 
     var subScreen by remember { mutableStateOf<String?>(null) }
     var showResetDialog by remember { mutableStateOf(false) }
-    var showLogsDialog by remember { mutableStateOf(false) }
+    var showLogsScreen by remember { mutableStateOf(false) }
     var showUrlSchemesSheet by remember { mutableStateOf(false) }
     var showAddRuleDialog by remember { mutableStateOf(false) }
     var showCustomDnsDialog by remember { mutableStateOf(false) }
@@ -415,7 +415,7 @@ fun SettingsTabScreen(
                             NexRayStore.setStr(ctx, "tunnel_mode", mode)
                             NexRayStore.setBool(ctx, "proxy_only", proxyOnly)
                         }
-                        SettingsSwitch("Обход сайтов РФ (.ru / .рф)", "Банки и Госуслуги работают напрямую", bypassRu, accent, onBypassRuChange)
+                        SettingsSwitch("Обход сайтов  (.ru / .рф)", "Банки и Госуслуги работают напрямую", bypassRu, accent, onBypassRuChange)
 
                         SettingsLabel("Свои правила доменов и IP")
                         SettingsSummaryCard(Icons.Default.Add, accent, "Добавить правило", "Прямо / VPN / Блок") { showAddRuleDialog = true }

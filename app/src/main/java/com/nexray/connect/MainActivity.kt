@@ -439,6 +439,7 @@ fun NexRayMainApp(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(palette.bg)
+                    .background(AppThemeConfig.screenBackgroundBrush(palette))
                     .statusBarsPadding()
             ) {
                 when (currentTab) {

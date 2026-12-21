@@ -287,7 +287,10 @@ class NexRayVpnService : VpnService() {
             Libv2ray.initCoreEnv(filesDir.absolutePath, "")
 
             coreController = Libv2ray.newCoreController(object : CoreCallbackHandler {
-                override fun onEmitStatus(p0: Long, p1: String?): Long = 0
+                override fun onEmitStatus(p0: Long, p1: String?): Long {
+                    if (!p1.isNullOrBlank()) NexRayStore.appendTunnelLog(ctx, p1)
+                    return 0
+                }
                 override fun shutdown(): Long = 0
                 override fun startup(): Long = 0
             })
@@ -507,14 +510,24 @@ class NexRayVpnService : VpnService() {
             val inbounds = buildLocalInbounds(socksPort, socksAuth, httpAuth, socksUser, socksPass, blockUdp, routeOnly)
             val customRules = buildRoutingRules(ctx, bypassRu, bypassLan)
 
+            val logLevel = NexRayStore.getStr(ctx, "xray_log_level", "none")
+            val logObj = JSONObject().put("loglevel", logLevel)
+            if (logLevel != "none") {
+                val errPath = NexRayStore.getXrayErrorLogFile(ctx).apply { if (!exists()) createNewFile() }.absolutePath
+                logObj.put("error", errPath)
+                if (logLevel == "info" || logLevel == "debug") {
+                    val accPath = NexRayStore.getXrayAccessLogFile(ctx).apply { if (!exists()) createNewFile() }.absolutePath
+                    logObj.put("access", accPath)
+                }
+            }
+            
             val trimmed = urlStr.trim()
             if (trimmed.startsWith("{")) {
                 val root = JSONObject(trimmed)
                 root.remove("remarks")
                 root.put("inbounds", inbounds)
-                if (!root.has("log")) {
-                    root.put("log", JSONObject().put("loglevel", "warning"))
-                }
+                root.put("log", logObj)
+                
                 val outboundsArr = root.optJSONArray("outbounds") ?: JSONArray()
                 var hasDirect = false
                 var hasBlock = false
@@ -630,7 +643,7 @@ class NexRayVpnService : VpnService() {
             }
 
             JSONObject()
-                .put("log", JSONObject().put("loglevel", "warning"))
+                .put("log", logObj)
                 .put("inbounds", inbounds)
                 .put("outbounds", outbounds)
                 .put("routing", JSONObject().put("domainStrategy", "AsIs").put("rules", customRules))

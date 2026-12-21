@@ -746,6 +746,8 @@ fun HomeTabScreen(
     var appMemoryBytes by remember { mutableStateOf(0L) }
     var providerExpanded by remember { mutableStateOf(true) }
     var showProviderMenu by remember { mutableStateOf(false) }
+    var isGridView by remember { mutableStateOf(NexRayStore.getBool(ctx, "home_servers_grid", true)) }
+        
 
     val activeSub = remember(subs, selected) {
         subs.find { it.url == selected?.subUrl } ?: subs.firstOrNull()
@@ -1012,6 +1014,20 @@ fun HomeTabScreen(
                                     }
                                 }
                                 IconButton(
+                                    onClick = {
+                                        isGridView = !isGridView
+                                        NexRayStore.setBool(ctx, "home_servers_grid", isGridView)
+                                    },
+                                    modifier = Modifier.size(32.dp).clip(CircleShape).background(palette.bg)
+                                ) {
+                                    Icon(
+                                        imageVector = if (isGridView) Icons.Default.ViewAgenda else Icons.Default.GridView,
+                                        contentDescription = "Вид списка",
+                                        tint = palette.textSecondary,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                 }
+                                IconButton(
                                     onClick = onPingAll,
                                     modifier = Modifier.size(32.dp).clip(CircleShape).background(palette.bg)
                                 ) {
@@ -1127,40 +1143,102 @@ fun HomeTabScreen(
                                     Icon(Icons.Default.Dns, contentDescription = "Количество серверов", tint = palette.textSecondary, modifier = Modifier.size(14.dp))
                                 }
 
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    displayedServers.forEach { srv ->
-                                        val isSel = srv.id == selected?.id
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .background(
-                                                    if (isSel) accent.copy(alpha = if (palette.isDark) 0.16f else 0.08f)
-                                                    else palette.bg.copy(alpha = 0.6f)
-                                                )
-                                                .border(
-                                                    width = 1.dp,
-                                                    color = if (isSel) accent.copy(alpha = 0.6f) else palette.stroke,
-                                                    shape = RoundedCornerShape(14.dp)
-                                                )
-                                                .clickable { onSelectServer(srv) }
-                                                .padding(horizontal = 12.dp, vertical = 11.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            ServerFlagIcon(srv.name)
-                                            Spacer(Modifier.width(10.dp))
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = serverDisplayName(srv.name),
-                                                    color = palette.textPrimary,
-                                                    fontSize = 14.sp,
-                                                    fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                ServerProtocolMetadata(srv.rawUrl)
+                                if (isGridView) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        displayedServers.chunked(2).forEach { rowServers ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                rowServers.forEach { srv ->
+                                                    val isSel = srv.id == selected?.id
+                                                    Column(
+                                                        modifier = Modifier
+                                                            .weight(1f)
+                                                            .clip(RoundedCornerShape(13.dp))
+                                                            .background(
+                                                                if (isSel) accent.copy(alpha = if (palette.isDark) 0.16f else 0.08f)
+                                                                else palette.bg.copy(alpha = 0.6f)
+                                                            )
+                                                            .border(
+                                                                width = 1.dp,
+                                                                color = if (isSel) accent.copy(alpha = 0.6f) else palette.stroke,
+                                                                shape = RoundedCornerShape(13.dp)
+                                                            )
+                                                            .clickable { onSelectServer(srv) }
+                                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                    ) {
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            verticalAlignment = Alignment.CenterVertically
+                                                        ) {
+                                                            ServerFlagIcon(srv.name)
+                                                            Spacer(Modifier.width(6.dp))
+                                                            Text(
+                                                                text = serverDisplayName(srv.name),
+                                                                color = palette.textPrimary,
+                                                                fontSize = 13.sp,
+                                                                fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                                modifier = Modifier.weight(1f)
+                                                            )
+                                                        }
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.SpaceBetween
+                                                        ) {
+                                                            Box(modifier = Modifier.weight(1f, fill = false)) {
+                                                                ServerProtocolMetadata(srv.rawUrl)
+                                                            }
+                                                            PingBadge(ms = srv.pingMs, modifier = Modifier.padding(start = 4.dp))
+                                                        }
+                                                    }
+                                                }
+                                                if (rowServers.size == 1) {
+                                                    Spacer(Modifier.weight(1f))
+                                                }
                                             }
-                                            PingBadge(ms = srv.pingMs, modifier = Modifier.padding(start = 8.dp))
+                                        }
+                                    }
+                                } else {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        displayedServers.forEach { srv ->
+                                            val isSel = srv.id == selected?.id
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .background(
+                                                        if (isSel) accent.copy(alpha = if (palette.isDark) 0.16f else 0.08f)
+                                                        else palette.bg.copy(alpha = 0.6f)
+                                                    )
+                                                    .border(
+                                                        width = 1.dp,
+                                                        color = if (isSel) accent.copy(alpha = 0.6f) else palette.stroke,
+                                                        shape = RoundedCornerShape(14.dp)
+                                                    )
+                                                    .clickable { onSelectServer(srv) }
+                                                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                ServerFlagIcon(srv.name)
+                                                Spacer(Modifier.width(10.dp))
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = serverDisplayName(srv.name),
+                                                        color = palette.textPrimary,
+                                                        fontSize = 14.sp,
+                                                        fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    ServerProtocolMetadata(srv.rawUrl)
+                                                }
+                                                PingBadge(ms = srv.pingMs, modifier = Modifier.padding(start = 8.dp))
+                                            }
                                         }
                                     }
                                 }

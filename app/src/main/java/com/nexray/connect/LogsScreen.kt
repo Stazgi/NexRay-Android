@@ -97,7 +97,7 @@ fun TunnelLogsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .navigationBarsPadding()
+                .padding(bottom = 86.dp)
         ) {
             Row(
                 modifier = Modifier

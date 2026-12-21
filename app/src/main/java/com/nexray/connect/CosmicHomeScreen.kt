@@ -31,11 +31,11 @@ import kotlin.random.Random
 @Composable
 fun CosmicHomeScreen(
     isConnected: Boolean,
-    servers: List<ServerConfig>,
-    selected: ServerConfig?,
-    activeSub: SubscriptionItem?,
+    servers: List<ServerItem>,
+    selected: ServerItem?,
+    activeSub: SubInfo?,
     onToggleConnection: () -> Unit,
-    onSelectServer: (ServerConfig) -> Unit,
+    onSelectServer: (ServerItem) -> Unit,
     onPingAll: () -> Unit,
     onImportClick: () -> Unit,
     onOpenServersList: () -> Unit
@@ -43,6 +43,7 @@ fun CosmicHomeScreen(
     val accentPurple = Color(0xFFA855F7)
     val cardGlass = Color(0xFF1E1C2A).copy(alpha = 0.74f)
     val cardBorder = Color.White.copy(alpha = 0.11f)
+    val selectedPing = selected?.pingMs ?: 0
 
     Box(
         modifier = Modifier
@@ -140,7 +141,7 @@ fun CosmicHomeScreen(
                 Icon(Icons.Default.Timeline, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = if ((selected?.pingMs ?: 0) > 0) "Пинг ${selected?.pingMs} мс" else "Пинг — мс",
+                    text = if (selectedPing > 0) "Пинг $selectedPing мс" else "Пинг — мс",
                     color = Color(0xFFFBBF24),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium
@@ -178,9 +179,10 @@ fun CosmicHomeScreen(
             ) {
                 items(servers.take(8)) { srv ->
                     val isSel = srv.id == selected?.id
+                    val p = srv.pingMs ?: 0
                     val pingDot = when {
-                        srv.pingMs <= 0 -> Color(0xFFF87171)
-                        srv.pingMs < 150 -> Color(0xFF34D399)
+                        p <= 0 -> Color(0xFFF87171)
+                        p < 150 -> Color(0xFF34D399)
                         else -> Color(0xFFFBBF24)
                     }
                     Column(
@@ -230,7 +232,7 @@ fun CosmicHomeScreen(
                             )
                             Spacer(Modifier.width(5.dp))
                             Text(
-                                text = if (srv.pingMs > 0) "${srv.pingMs} мс" else "—",
+                                text = if (p > 0) "$p мс" else "—",
                                 color = Color.White.copy(alpha = 0.65f),
                                 fontSize = 11.sp
                             )

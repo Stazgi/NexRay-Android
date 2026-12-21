@@ -145,11 +145,12 @@ fun NexRayMainApp(
             )
         }
     }*/
-    val amoledBlack = NexRayStore.getBool(ctx, "amoled_black", false)
-    val palette = remember(isDark, amoledBlack) {
-        if (isDark) AppThemeConfig.darkPalette(amoledBlack) else AppThemeConfig.lightPalette()
-    }
-    
+ var amoledBlack by remember { mutableStateOf(NexRayStore.getBool(ctx, "amoled_black", false)) }
+ var accentKey by remember { mutableStateOf(NexRayStore.getStr(ctx, "accent_preset", "blue")) }
+ val palette = remember(isDark, amoledBlack, accentKey) {
+     if (isDark) AppThemeConfig.darkPalette(amoledBlack, accentKey) else AppThemeConfig.lightPalette(accentKey)
+ }
+ 
     val accent = palette.accent
 
     var servers by remember { mutableStateOf(NexRayStore.loadServers(ctx)) }
@@ -509,6 +510,10 @@ fun NexRayMainApp(
                         accent = accent,
                         themeMode = themeMode,
                         onThemeModeChange = { themeMode = it; NexRayStore.setThemeMode(ctx, it) },
+                        amoledBlack = amoledBlack,
+                        onAmoledBlackChange = { amoledBlack = it; NexRayStore.setBool(ctx, "amoled_black", it) },
+                        accentKey = accentKey,
+                        onAccentKeyChange = { accentKey = it; NexRayStore.setStr(ctx, "accent_preset", it) },
                         bypassRu = bypassRu,
                         onBypassRuChange = { bypassRu = it; NexRayStore.setBool(ctx, "bypass_ru", it) },
                         bypassLan = bypassLan,

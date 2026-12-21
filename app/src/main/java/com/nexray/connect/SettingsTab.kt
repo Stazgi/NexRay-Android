@@ -679,8 +679,8 @@ fun SettingsTabScreen(
             SettingsSummaryCard(Icons.Default.Send, Color(0xFF38BDF8), "Сообщество Telegram", "t.me/NexRayCore") {
                 runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/NexRayCore"))) }
             }
-            SettingsSummaryCard(Icons.Default.BugReport, Color(0xFF38BDF8), "Логи туннеля", "Просмотр") { showLogsDialog = true }
-
+            SettingsSummaryCard(Icons.Default.BugReport, Color(0xFF38BDF8), "Логи туннеля", "Просмотр") { showLogsScreen = true }
+                
             Button(
                 onClick = { showResetDialog = true },
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2A1519)),
@@ -775,22 +775,10 @@ fun SettingsTabScreen(
         )
     }
 
-    if (showLogsDialog) {
-        AlertDialog(
-            containerColor = palette.surface,
-            onDismissRequest = { showLogsDialog = false },
-            title = { Text("Логи туннеля", color = palette.textPrimary) },
-            text = {
-                val logs = NexRayStore.getTunnelLogs(ctx)
-                if (logs.isEmpty()) Text("Записей нет", color = palette.textSecondary)
-                else Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                    logs.forEach { Text(it, color = palette.textSecondary, fontSize = 12.sp) }
-                }
-            },
-            confirmButton = { TextButton(onClick = { NexRayStore.clearTunnelLogs(ctx); showLogsDialog = false }) { Text("Очистить", color = accent) } },
-            dismissButton = { TextButton(onClick = { showLogsDialog = false }) { Text("Закрыть", color = palette.textSecondary) } }
-        )
-    }
+    if (showLogsScreen) {
+        androidx.activity.compose.BackHandler { showLogsScreen = false }
+        TunnelLogsScreen(accent = accent, onClose = { showLogsScreen = false })
+        }  
 
     if (showUrlSchemesSheet) {
         ModalBottomSheet(onDismissRequest = { showUrlSchemesSheet = false }, containerColor = palette.surface) {

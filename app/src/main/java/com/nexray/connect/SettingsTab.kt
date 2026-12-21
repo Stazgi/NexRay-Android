@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -56,6 +57,10 @@ fun SettingsTabScreen(
     accent: Color,
     themeMode: String,
     onThemeModeChange: (String) -> Unit,
+    amoledBlack: Boolean = false,
+    onAmoledBlackChange: (Boolean) -> Unit = {},
+    accentKey: String = "blue",
+    onAccentKeyChange: (String) -> Unit = {},
     bypassRu: Boolean,
     onBypassRuChange: (Boolean) -> Unit,
     bypassLan: Boolean,
@@ -99,8 +104,8 @@ fun SettingsTabScreen(
     var appsLoading by remember { mutableStateOf(false) }
     var installedApps by remember { mutableStateOf<List<Triple<String, String, ImageBitmap?>>>(emptyList()) }
 
-    var amoledBlack by remember { mutableStateOf(NexRayStore.getBool(ctx, "amoled_black", false)) }
-    var materialYou by remember { mutableStateOf(NexRayStore.getBool(ctx, "material_you", false)) }
+    /*var amoledBlack by remember { mutableStateOf(NexRayStore.getBool(ctx, "amoled_black", false)) }
+    var materialYou by remember { mutableStateOf(NexRayStore.getBool(ctx, "material_you", false)) }*/
     var vibrationEnabled by remember { mutableStateOf(NexRayStore.getBool(ctx, "vibration_enabled", true)) }
 
     var autoBoot by remember { mutableStateOf(NexRayStore.getBool(ctx, "auto_boot", false)) }
@@ -362,16 +367,52 @@ fun SettingsTabScreen(
                             themeMode,
                             onSelected = onThemeModeChange
                         )
-                        SettingsSwitch("AMOLED чёрный", "Чистый чёрный фон в тёмной теме", amoledBlack, accent) {
-                            amoledBlack = it
-                            NexRayStore.setBool(ctx, "amoled_black", it)
-                            (ctx as? Activity)?.recreate()
-                        }
-                        if (Build.VERSION.SDK_INT >= 31) SettingsSwitch("Material You", "Цвета обоев системы", materialYou, accent) {
-                            materialYou = it
-                            NexRayStore.setBool(ctx, "material_you", it)
-                            (ctx as? Activity)?.recreate()
-                        }
+                            SettingsSwitch("AMOLED чёрный", "Чистый чёрный фон в тёмной теме", amoledBlack, accent) {
+                                onAmoledBlackChange(it)
+                            }
+                            SettingsLabel("АКЦЕНТНЫЙ ЦВЕТ")
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = palette.surface),
+                                shape = RoundedCornerShape(20.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .border(1.dp, palette.stroke, RoundedCornerShape(20.dp))
+                            ) {
+                                Column(modifier = Modifier.padding(8.dp)) {
+                                    AppThemeConfig.accentPresets.forEach { preset ->
+                                        val isSelected = accentKey == preset.key
+                                        val dotColor = if (palette.isDark) preset.darkColor else preset.lightColor
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(if (isSelected) accent.copy(alpha = 0.14f) else Color.Transparent)
+                                                .clickable { onAccentKeyChange(preset.key) }
+                                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(16.dp)
+                                                    .clip(CircleShape)
+                                                    .background(dotColor)
+                                            )
+                                            Spacer(Modifier.width(12.dp))
+                                            Text(
+                                                text = preset.title,
+                                                color = if (isSelected) accent else palette.textPrimary,
+                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                                fontSize = 15.sp,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            if (isSelected) {
+                                                Icon(Icons.Default.Check, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            
                         SettingsSwitch("Вибрация", "Виброотклик при нажатиях", vibrationEnabled, accent) {
                             vibrationEnabled = it
                             NexRayStore.setBool(ctx, "vibration_enabled", it)

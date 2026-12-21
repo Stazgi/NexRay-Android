@@ -1077,7 +1077,7 @@ fun HomeTabScreen(
                                     }
                                 }
                             }
-                                                        if (providerExpanded) {
+                            if (providerExpanded) {
                                 if (activeSub != null && activeSub.totalBytes > 0L) {
                                     val progress = (activeSub.usedBytes.toFloat() / activeSub.totalBytes.toFloat()).coerceIn(0f, 1f)
                                     Row(modifier = Modifier.fillMaxWidth()) {
@@ -1203,46 +1203,46 @@ fun HomeTabScreen(
                                             }
                                         }
                                     }
-                                } else {
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    } else {
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         displayedServers.forEach { srv ->
                                             val isSel = srv.id == selected?.id
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .clip(RoundedCornerShape(12.dp))
                                                     .background(
-                                                        if (isSel) accent.copy(alpha = if (palette.isDark) 0.16f else 0.08f)
-                                                        else palette.bg.copy(alpha = 0.6f)
+                                                        if (isSel) accent.copy(alpha = if (palette.isDark) 0.14f else 0.08f)
+                                                        else Color.Transparent
                                                     )
                                                     .border(
-                                                        width = 1.dp,
-                                                        color = if (isSel) accent.copy(alpha = 0.6f) else palette.stroke,
-                                                        shape = RoundedCornerShape(14.dp)
+                                                        width = if (isSel) 1.dp else 0.dp,
+                                                        color = if (isSel) accent.copy(alpha = 0.65f) else Color.Transparent,
+                                                        shape = RoundedCornerShape(12.dp)
                                                     )
                                                     .clickable { onSelectServer(srv) }
-                                                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                                                    .padding(horizontal = 10.dp, vertical = 6.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 ServerFlagIcon(srv.name)
-                                                Spacer(Modifier.width(10.dp))
+                                                Spacer(Modifier.width(8.dp))
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     Text(
                                                         text = serverDisplayName(srv.name),
                                                         color = palette.textPrimary,
-                                                        fontSize = 14.sp,
-                                                        fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal,
+                                                        fontSize = 13.5.sp,
+                                                        fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
                                                     )
                                                     ServerProtocolMetadata(srv.rawUrl)
                                                 }
-                                                PingBadge(ms = srv.pingMs, modifier = Modifier.padding(start = 8.dp))
+                                                PingBadge(ms = srv.pingMs, modifier = Modifier.padding(start = 6.dp))
                                             }
                                         }
                                     }
                                 }
-                            }
+                            }   
                         }
                     }
                     Row(

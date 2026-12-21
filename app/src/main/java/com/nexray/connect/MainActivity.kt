@@ -334,8 +334,8 @@ fun NexRayMainApp(
                     }
                 }
             }
+        }
     }
-
     LaunchedEffect(Unit) {
         if (servers.isNotEmpty()) pingAll()
         if (autoUpdateSub && subs.isNotEmpty()) {
@@ -979,28 +979,28 @@ fun HomeTabScreen(
                             .fillMaxWidth()
                             .border(1.dp, palette.stroke, RoundedCornerShape(20.dp))
                     ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                    Column(
+                            modifier = Modifier.padding(11.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { providerExpanded = !providerExpanded },
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(
                                     imageVector = if (providerExpanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight,
                                     contentDescription = null,
                                     tint = palette.textSecondary,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
-                                Spacer(Modifier.width(6.dp))
                                 Text(
                                     text = activeSub?.title?.ifEmpty { "Подписка" } ?: "Мои серверы",
                                     color = palette.textPrimary,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontSize = 15.sp,
+                                    fontSize = 14.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
@@ -1008,9 +1008,9 @@ fun HomeTabScreen(
                                 if (activeSub != null) {
                                     IconButton(
                                         onClick = { onRefreshSub(activeSub) },
-                                        modifier = Modifier.size(32.dp).clip(CircleShape).background(palette.bg)
+                                        modifier = Modifier.size(28.dp).clip(CircleShape).background(palette.bg)
                                     ) {
-                                        Icon(Icons.Default.Refresh, contentDescription = "Обновить", tint = palette.textSecondary, modifier = Modifier.size(18.dp))
+                                        Icon(Icons.Default.Refresh, contentDescription = "Обновить", tint = palette.textSecondary, modifier = Modifier.size(15.dp))
                                     }
                                 }
                                 IconButton(
@@ -1018,28 +1018,29 @@ fun HomeTabScreen(
                                         isGridView = !isGridView
                                         NexRayStore.setBool(ctx, "home_servers_grid", isGridView)
                                     },
-                                    modifier = Modifier.size(32.dp).clip(CircleShape).background(palette.bg)
+                                    modifier = Modifier.size(28.dp).clip(CircleShape).background(palette.bg)
                                 ) {
                                     Icon(
                                         imageVector = if (isGridView) Icons.Default.ViewAgenda else Icons.Default.GridView,
                                         contentDescription = "Вид списка",
                                         tint = palette.textSecondary,
-                                        modifier = Modifier.size(17.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
-                                 }
+                                }
                                 IconButton(
                                     onClick = onPingAll,
-                                    modifier = Modifier.size(32.dp).clip(CircleShape).background(palette.bg)
+                                    modifier = Modifier.size(28.dp).clip(CircleShape).background(palette.bg)
                                 ) {
-                                    Icon(Icons.Default.Speed, contentDescription = "Пинг", tint = palette.textSecondary, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Speed, contentDescription = "Пинг", tint = palette.textSecondary, modifier = Modifier.size(15.dp))
                                 }
                                 Box {
                                     IconButton(
                                         onClick = { showProviderMenu = true },
-                                        modifier = Modifier.size(32.dp).clip(CircleShape).background(palette.bg)
+                                        modifier = Modifier.size(28.dp).clip(CircleShape).background(palette.bg)
                                     ) {
-                                        Icon(Icons.Default.MoreHoriz, contentDescription = "Меню", tint = palette.textSecondary, modifier = Modifier.size(19.dp))
+                                        Icon(Icons.Default.MoreHoriz, contentDescription = "Меню", tint = palette.textSecondary, modifier = Modifier.size(16.dp))
                                     }
+                                    
                                     DropdownMenu(
                                         expanded = showProviderMenu,
                                         onDismissRequest = { showProviderMenu = false }

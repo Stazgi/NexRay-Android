@@ -59,32 +59,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-data class AppPalette(
-    val isDark: Boolean,
-    val bg: Color,
-    val surface: Color,
-    val nav: Color,
-    val textPrimary: Color,
-    val textSecondary: Color,
-    val stroke: Color,
-    val accent: Color,
-    val ringOuter: Color
-)
-
-val LocalAppColors = staticCompositionLocalOf {
-    AppPalette(
-        isDark = true,
-        bg = Color(0xFF0F1115),
-        surface = Color(0xFF171A21),
-        nav = Color(0xFF171A21),
-        textPrimary = Color(0xFFF1F3F9),
-        textSecondary = Color(0xFF9AA0B2),
-        stroke = Color.White.copy(alpha = 0.07f),
-        accent = Color(0xFF4F8EF7),
-        ringOuter = Color(0xFF1E222B)
-    )
-}
-
 class MainActivity : ComponentActivity() {
     private var incomingUri by mutableStateOf<Uri?>(null)
 
@@ -144,7 +118,7 @@ fun NexRayMainApp(
         onThemeUpdated(isDark)
     }
 
-    val palette = remember(isDark) {
+    /*val palette = remember(isDark) {
         if (isDark) {
             AppPalette(
                 isDark = true,
@@ -170,7 +144,12 @@ fun NexRayMainApp(
                 ringOuter = Color(0xFFE3E7EE)
             )
         }
+    }*/
+    val amoledBlack = NexRayStore.getBool(ctx, "amoled_black", false)
+    val palette = remember(isDark, amoledBlack) {
+        if (isDark) AppThemeConfig.darkPalette(amoledBlack) else AppThemeConfig.lightPalette()
     }
+    
     val accent = palette.accent
 
     var servers by remember { mutableStateOf(NexRayStore.loadServers(ctx)) }
@@ -552,14 +531,14 @@ fun NexRayMainApp(
                 }
 
                 Surface(
-                    color = if (isDark) Color(0xFF171A21) else palette.nav,
-                    shape = RoundedCornerShape(22.dp),
-                    shadowElevation = if (isDark) 6.dp else 3.dp,
+                    color = palette.nav,
+                    shape = RoundedCornerShape(AppThemeConfig.NavBarRadius),
+                    shadowElevation = if (isDark) 8.dp else 4.dp,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
                         .padding(start = 16.dp, end = 16.dp, top = 8.dp)
-                        .border(1.dp, palette.stroke, RoundedCornerShape(22.dp))
+                        .border(AppThemeConfig.BorderWidth, palette.stroke, RoundedCornerShape(AppThemeConfig.NavBarRadius))
                         .fillMaxWidth()
                 ) {
                     Row(modifier = Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -2,6 +2,8 @@ package com.nexray.connect
 
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 
 data class AppPalette(
@@ -59,7 +61,27 @@ object AppThemeConfig {
         ringOuter = Color(0xFFE5E5EA)
     )
 }
-
+    fun screenBackgroundBrush(palette: AppPalette): Brush {
+        return if (palette.isDark) {
+            Brush.radialGradient(
+                colors = listOf(
+                    palette.accent.copy(alpha = 0.22f),
+                    palette.accent.copy(alpha = 0.06f),
+                    palette.bg
+                ),
+                center = Offset(540f, 120f),
+                radius = 1150f
+            )
+        } else {
+            Brush.verticalGradient(
+                colors = listOf(
+                    palette.accent.copy(alpha = 0.08f),
+                    palette.bg
+                )
+            )
+        }
+    }
+    
 val LocalAppColors = staticCompositionLocalOf {
     AppThemeConfig.darkPalette(amoledBlack = false)
 }

@@ -39,25 +39,43 @@ data class SubInfo(
 )
 
 object NexRayStore {
-    private const val PREFS = "nexray_prefs"
+        private const val PREFS = "nexray_prefs"
     private const val TUNNEL_LOGS = "tunnel_logs"
 
+    fun getXrayErrorLogFile(ctx: Context): java.io.File = java.io.File(ctx.filesDir, "xray_error.log")
+    fun getXrayAccessLogFile(ctx: Context): java.io.File = java.io.File(ctx.filesDir, "xray_access.log")
+
     fun appendTunnelLog(ctx: Context, message: String) {
-        val logs = getTunnelLogs(ctx).toMutableList()
+        val level = getStr(ctx, "xray_log_level", "none")
+        if (level == "none" && !message.startsWith("Ошибка")) return
+
         val timestamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
-        logs.add("[$timestamp] $message")
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(TUNNEL_LOGS, logs.takeLast(100).joinToString("\n")).apply()
+        val line = "[$timestamp] [Info] $message\n"
+        runCatching {
+            val file = getXrayErrorLogFile(ctx)
+            if (file.exists() && file.length() > 512 * 1024) file.writeText("")
+            file.appendText(line)
+        }
     }
 
-    fun getTunnelLogs(ctx: Context): List<String> =
-        getStr(ctx, TUNNEL_LOGS, "").lineSequence().filter { it.isNotBlank() }.toList()
+    fun readAllTunnelLogs(ctx: Context): List<String> {
+        val result = mutableListOf<String>()
+        runCatching {
+            val errFile = getXrayErrorLogFile(ctx)
+            if (errFile.exists()) result.addAll(errFile.readLines().filter { it.isNotBlank() })
+        }
+        runCatching {
+            val accFile = getXrayAccessLogFile(ctx)
+            if (accFile.exists()) result.addAll(accFile.readLines().filter { it.isNotBlank() })
+        }
+        return result.takeLast(1500)
+    }
 
     fun clearTunnelLogs(ctx: Context) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().remove(TUNNEL_LOGS).apply()
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(TUNNEL_LOGS).apply()
+        runCatching { getXrayErrorLogFile(ctx).writeText("") }
+        runCatching { getXrayAccessLogFile(ctx).writeText("") }
     }
-
     fun saveServers(ctx: Context, list: List<ServerItem>) {
         val arr = JSONArray()
         list.forEach {

@@ -59,6 +59,8 @@ fun SettingsTabScreen(
     onThemeModeChange: (String) -> Unit,
     amoledBlack: Boolean = false,
     onAmoledBlackChange: (Boolean) -> Unit = {},
+    homeStyle: String = "classic",
+    onHomeStyleChange: (String) -> Unit = {},
     accentKey: String = "blue",
     onAccentKeyChange: (String) -> Unit = {},
     bypassRu: Boolean,
@@ -370,7 +372,13 @@ fun SettingsTabScreen(
                             SettingsSwitch("AMOLED чёрный", "Чистый чёрный фон в тёмной теме", amoledBlack, accent) {
                                 onAmoledBlackChange(it)
                             }
-                            
+                        SettingsLabel("ГЛАВНЫЙ ЭКРАН")
+                         SettingsOptionCard(
+                             listOf("classic" to "Обычный", "cosmic" to "Новый"),
+                             homeStyle,
+                             onSelected = onHomeStyleChange
+                         )
+                         
                         SettingsSwitch("Вибрация", "Виброотклик при нажатиях", vibrationEnabled, accent) {
                             vibrationEnabled = it
                             NexRayStore.setBool(ctx, "vibration_enabled", it)

@@ -146,6 +146,7 @@ fun NexRayMainApp(
         }
     }*/
      var amoledBlack by remember { mutableStateOf(NexRayStore.getBool(ctx, "amoled_black", false)) }
+    var homeStyle by remember { mutableStateOf(NexRayStore.getStr(ctx, "home_style", "classic")) }
     val palette = remember(isDark, amoledBlack) {
         if (isDark) AppThemeConfig.darkPalette(amoledBlack) else AppThemeConfig.lightPalette()
     }
@@ -441,40 +442,63 @@ fun NexRayMainApp(
                     .background(AppThemeConfig.screenBackgroundBrush(palette))
                     .statusBarsPadding()
             ) {
-                when (currentTab) {
-                    0 -> HomeTabScreen(
-                        accent = accent,
-                        isConnected = isConnected,
-                        isLoading = isLoading,
-                        subs = subs,
-                        servers = servers,
-                        selected = selected,
-                        elapsedSec = elapsedSec,
-                        rxBytes = rxBytes,
-                        txBytes = txBytes,
-                        onSelectServer = { srv ->
-                            selected = srv
-                            NexRayStore.setSelectedId(ctx, srv.id)
-                            if (isConnected) launchVpnService()
-                        },
-                        onRefreshSub = { sub -> importText(sub.url) },
-                        onDeleteSub = { sub ->
-                            subs = subs.filterNot { it.url == sub.url }
-                            NexRayStore.saveSubs(ctx, subs)
-                            servers = servers.filterNot { it.isFromSub && it.subUrl == sub.url }
-                            if (servers.none { it.id == selected?.id }) selected = servers.firstOrNull()
-                            NexRayStore.saveServers(ctx, servers)
-                        },
-                        onOpenSettings = { currentTab = 2 },
-                        onPingAll = { pingAll() },
-                        onTogglePower = {
-                            performHapticFeedback()
-                            startOrStop()
-                        },
-                        onShowAdd = { showAddDialog = true },
-                        onPaste = { clipboard.getText()?.text?.let { importText(it) } },
-                        onScanQr = { startQrScan(fillDialogOnly = false) }
-                    )
+                                when (currentTab) {
+                    0 -> if (homeStyle == "cosmic") {
+                        val activeSubCosmic = subs.firstOrNull { it.url == selected?.subUrl } ?: subs.firstOrNull()
+                        val cosmicServers = if (activeSubCosmic != null) servers.filter { it.subUrl == activeSubCosmic.url } else servers
+                        CosmicHomeScreen(
+                            isConnected = isConnected,
+                            servers = cosmicServers.ifEmpty { servers },
+                            selected = selected,
+                            activeSub = activeSubCosmic,
+                            onToggleConnection = {
+                                performHapticFeedback()
+                                startOrStop()
+                            },
+                            onSelectServer = { srv ->
+                                selected = srv
+                                NexRayStore.setSelectedId(ctx, srv.id)
+                                if (isConnected) launchVpnService(srv)
+                            },
+                            onPingAll = { pingAll() },
+                            onImportClick = { showAddDialog = true },
+                            onOpenServersList = { currentTab = 1 }
+                        )
+                    } else {
+                        HomeTabScreen(
+                            accent = accent,
+                            isConnected = isConnected,
+                            isLoading = isLoading,
+                            subs = subs,
+                            servers = servers,
+                            selected = selected,
+                            elapsedSec = elapsedSec,
+                            rxBytes = rxBytes,
+                            txBytes = txBytes,
+                            onSelectServer = { srv ->
+                                selected = srv
+                                NexRayStore.setSelectedId(ctx, srv.id)
+                                if (isConnected) launchVpnService(srv)
+                            },
+                            onRefreshSub = { sub -> importText(sub.url, sub.title, true) },
+                            onDeleteSub = { sub ->
+                                subs = subs.filterNot { it.url == sub.url }
+                                NexRayStore.saveSubs(ctx, subs)
+                                servers = servers.filterNot { it.subUrl == sub.url }
+                                if (servers.none { it.id == selected?.id }) selected = servers.firstOrNull()
+                                NexRayStore.saveServers(ctx, servers)
+                            },
+                            onOpenSettings = { currentTab = 2 },
+                            onPingAll = { pingAll() },
+                            onTogglePower = {
+                                performHapticFeedback()
+                                startOrStop()
+                            },
+                            onShowAdd = { showAddDialog = true },
+                            onPaste = { clipboard.getText()?.text?.let { importText(it) } },
+                            onScanQr = { startQrScan(fillDialogOnly = false) }
+                        )
+                    }
                     1 -> ServersTabScreen(
                         accent = accent,
                         subs = subs,
@@ -510,6 +534,8 @@ fun NexRayMainApp(
                         onThemeModeChange = { themeMode = it; NexRayStore.setThemeMode(ctx, it) },
                         amoledBlack = amoledBlack,
                         onAmoledBlackChange = { amoledBlack = it; NexRayStore.setBool(ctx, "amoled_black", it) },
+                        homeStyle = homeStyle,
+                        onHomeStyleChange = { homeStyle = it; NexRayStore.setStr(ctx, "home_style", it) },
                         bypassRu = bypassRu,
                         onBypassRuChange = { bypassRu = it; NexRayStore.setBool(ctx, "bypass_ru", it) },
                         bypassLan = bypassLan,

@@ -480,7 +480,7 @@ fun NexRayMainApp(
                                 NexRayStore.setSelectedId(ctx, srv.id)
                                 if (isConnected) launchVpnService(srv)
                             },
-                            onRefreshSub = { sub -> importText(sub.url, sub.title, true) },
+                            onRefreshSub = { sub -> importText(sub.url) },
                             onDeleteSub = { sub ->
                                 subs = subs.filterNot { it.url == sub.url }
                                 NexRayStore.saveSubs(ctx, subs)

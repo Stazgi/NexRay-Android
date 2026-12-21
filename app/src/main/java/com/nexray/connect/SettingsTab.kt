@@ -78,6 +78,13 @@ fun SettingsTabScreen(
     var showResetDialog by remember { mutableStateOf(false) }
     var showLogsScreen by remember { mutableStateOf(false) }
     var showUrlSchemesSheet by remember { mutableStateOf(false) }
+        androidx.activity.compose.BackHandler(enabled = (subScreen != null || showUrlSchemesSheet) && !showLogsScreen) {
+        if (showUrlSchemesSheet) {
+            showUrlSchemesSheet = false
+        } else {
+            subScreen = null
+        }
+    }
     var showAddRuleDialog by remember { mutableStateOf(false) }
     var showCustomDnsDialog by remember { mutableStateOf(false) }
     var showCustomMtuDialog by remember { mutableStateOf(false) }

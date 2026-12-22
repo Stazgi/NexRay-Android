@@ -786,8 +786,6 @@ fun HomeTabScreen(
     var providerExpanded by remember { mutableStateOf(true) }
     var showProviderMenu by remember { mutableStateOf(false) }
     var isGridView by remember { mutableStateOf(NexRayStore.getBool(ctx, "home_servers_grid", true)) }
-        
-
     val activeSub = remember(subs, selected) {
         subs.find { it.url == selected?.subUrl } ?: subs.firstOrNull()
     }
@@ -811,7 +809,7 @@ fun HomeTabScreen(
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = 15.dp),
         contentPadding = PaddingValues(
             top = 8.dp,
             bottom = 128.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()

@@ -1112,7 +1112,6 @@ fun HomeTabScreen(
                                         }
                                     }
                                 }
-                            }
                             if (providerExpanded) {
                                 if (activeSub != null && activeSub.totalBytes > 0L) {
                                     val progress = (activeSub.usedBytes.toFloat() / activeSub.totalBytes.toFloat()).coerceIn(0f, 1f)
@@ -1202,7 +1201,7 @@ fun HomeTabScreen(
                                                                 shape = RoundedCornerShape(13.dp)
                                                             )
                                                             .clickable { onSelectServer(srv) }
-                                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                                            .padding(horizontal = 8.dp, vertical = 8.dp),
                                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                                     ) {
                                                         Row(
@@ -1226,7 +1225,7 @@ fun HomeTabScreen(
                                                             verticalAlignment = Alignment.CenterVertically,
                                                             horizontalArrangement = Arrangement.SpaceBetween
                                                         ) {
-                                                            Box(modifier = Modifier.weight(1f, fill = false)) {
+                                                            Box(modifier = Modifier.weight(1f)) {
                                                                 ServerProtocolMetadata(srv.rawUrl)
                                                             }
                                                             PingBadge(ms = srv.pingMs, modifier = Modifier.padding(start = 4.dp))
@@ -1280,6 +1279,7 @@ fun HomeTabScreen(
                                 }
                             }
                         }
+                    }
                     }
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),

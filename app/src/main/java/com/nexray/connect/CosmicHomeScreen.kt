@@ -484,13 +484,13 @@ fun CosmicHomeScreen(
                     modifier = Modifier
                         .size(32.dp)
                         .clip(CircleShape)
-                        .background(palette.stroke.copy(alpha = 0.5f)),
+                        .background(if (palette.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f))
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.ExpandLess,
                         contentDescription = "Список серверов",
-                        tint = palette.textSecondary,
+                        tint = palette.textPrimary,
                         modifier = Modifier.size(20.dp)
                     )
                 }

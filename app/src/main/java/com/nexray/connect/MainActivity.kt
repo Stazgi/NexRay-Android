@@ -451,6 +451,7 @@ fun NexRayMainApp(
                             servers = cosmicServers.ifEmpty { servers },
                             selected = selected,
                             activeSub = activeSubCosmic,
+                            elapsedSec = elapsedSec,
                             onToggleConnection = {
                                 performHapticFeedback()
                                 startOrStop()

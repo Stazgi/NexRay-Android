@@ -426,7 +426,6 @@ object NexRayStore {
             }
         }.getOrDefault("")
     }
-
     private fun measureXrayHttpDelay(ctx: Context, rawUrl: String, testUrl: String): Int {
         return runCatching {
             go.Seq.setContext(ctx.applicationContext)
@@ -434,9 +433,27 @@ object NexRayStore {
             val trimmed = rawUrl.trim()
             val configJson = if (trimmed.startsWith("{")) {
                 val root = JSONObject(trimmed)
-                root.remove("remarks")
-                root.remove("inbounds")
-                root.toString()
+                val outbounds = root.optJSONArray("outbounds")
+                val targetProtocols = setOf("vless", "vmess", "trojan", "shadowsocks", "hysteria", "hysteria2", "wireguard")
+                var proxyOut: JSONObject? = null
+                if (outbounds != null) {
+                    for (i in 0 until outbounds.length()) {
+                        val out = outbounds.optJSONObject(i) ?: continue
+                        val proto = out.optString("protocol", "").lowercase()
+                        if (proto in targetProtocols) {
+                            proxyOut = JSONObject(out.toString()).apply {
+                                put("tag", "proxy")
+                                optJSONObject("streamSettings")?.optJSONObject("sockopt")?.remove("dialerProxy")
+                            }
+                            break
+                        }
+                    }
+                }
+                if (proxyOut == null) return -1
+                JSONObject()
+                    .put("log", JSONObject().put("loglevel", "none"))
+                    .put("outbounds", JSONArray().put(proxyOut))
+                    .toString()
             } else {
                 NexRayVpnService.buildSingleOutboundJson(trimmed) ?: return -1
             }

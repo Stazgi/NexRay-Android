@@ -943,7 +943,7 @@ fun HomeTabScreen(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(176.dp)
+                        .size(148.dp)
                         .clip(CircleShape)
                         .background(outerRingColor)
                         .border(
@@ -963,7 +963,7 @@ fun HomeTabScreen(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(138.dp)
+                            .size(114.dp)
                             .clip(CircleShape)
                             .background(palette.surface)
                             .then(
@@ -1011,7 +1011,7 @@ fun HomeTabScreen(
                                 imageVector = if (active) Icons.Outlined.Shield else Icons.Default.PowerSettingsNew,
                                 contentDescription = if (active) "Подключено" else "Power",
                                 tint = if (active) Color(0xFF3B82F6) else palette.textSecondary,
-                                modifier = Modifier.size(48.dp)
+                                modifier = Modifier.size(40.dp)
                             )
                         }
                     }
@@ -1065,14 +1065,6 @@ fun HomeTabScreen(
                                         )
                                     }
                                 }
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = "Проверить",
-                                    modifier = Modifier.clickable { onPingAll() },
-                                    color = Color(0xFF3B82F6),
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
                             }
                         }
                         else -> {

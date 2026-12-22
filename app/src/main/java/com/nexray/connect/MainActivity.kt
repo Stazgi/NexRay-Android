@@ -124,33 +124,6 @@ fun NexRayMainApp(
         onThemeUpdated(isDark)
     }
 
-    /*val palette = remember(isDark) {
-        if (isDark) {
-            AppPalette(
-                isDark = true,
-                bg = if (NexRayStore.getBool(ctx, "amoled_black", false)) Color.Black else Color(0xFF0F1115),
-                surface = Color(0xFF171A21),
-                nav = Color(0xFF171A21),
-                textPrimary = Color(0xFFF1F3F9),
-                textSecondary = Color(0xFF9AA0B2),
-                stroke = Color.White.copy(alpha = 0.07f),
-                accent = Color(0xFF4F8EF7),
-                ringOuter = Color(0xFF1E222B)
-            )
-        } else {
-            AppPalette(
-                isDark = false,
-                bg = Color(0xFFEFF2F6),
-                surface = Color(0xFFFFFFFF),
-                nav = Color(0xFFFFFFFF),
-                textPrimary = Color(0xFF1E2430),
-                textSecondary = Color(0xFF7B8494),
-                stroke = Color(0xFFE2E7F0),
-                accent = Color(0xFF4B5563),
-                ringOuter = Color(0xFFE3E7EE)
-            )
-        }
-    }*/
     var amoledBlack by remember { mutableStateOf(NexRayStore.getBool(ctx, "amoled_black", false)) }
     var homeStyle by remember { mutableStateOf(NexRayStore.getStr(ctx, "home_style", "classic")) }
     val palette = remember(isDark, amoledBlack) {
@@ -942,734 +915,747 @@ fun HomeTabScreen(
         }
     }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 15.dp),
-        contentPadding = PaddingValues(
-            top = 8.dp,
-            bottom = 140.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        ),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        item {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("NexRay", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
-                Spacer(Modifier.width(6.dp))
-                Text("v1.0.0", fontSize = 12.sp, color = palette.textSecondary)
-                Spacer(Modifier.weight(1f))
-                if (isLoading) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = accent)
-                }
-            }
-        }
+    val isCompact = connectionStyle == "Компактный"
 
-        if (showMemory) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 15.dp),
+            contentPadding = PaddingValues(
+                top = 8.dp,
+                bottom = if (isCompact) {
+                    215.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                } else {
+                    140.dp
+                }
+            ),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Default.Memory, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(14.dp))
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("NexRay", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
                     Spacer(Modifier.width(6.dp))
-                    Text(
-                        "Память приложения • ${NexRayStore.formatBytes(appMemoryBytes)}",
-                        color = palette.textSecondary,
-                        fontSize = 11.sp
-                    )
+                    Text("v1.0.0", fontSize = 12.sp, color = palette.textSecondary)
+                    Spacer(Modifier.weight(1f))
+                    if (isLoading) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = accent)
+                    }
                 }
             }
-        }
 
-        if (connectionStyle != "Компактный") {
-            item {
-                AnimatedVisibility(
-                    visible = showActiveVisuals,
-                    enter = expandVertically(animationSpec = tween(250)) + fadeIn(animationSpec = tween(250)),
-                    exit = shrinkVertically(animationSpec = tween(200)) + fadeOut(animationSpec = tween(200))
-                ) {
-                    val timeStr = if (elapsedSec >= 3600L) {
-                        String.format(Locale.US, "%02d:%02d:%02d", elapsedSec / 3600, (elapsedSec % 3600) / 60, elapsedSec % 60)
-                    } else {
-                        String.format(Locale.US, "%02d:%02d", elapsedSec / 60, elapsedSec % 60)
-                    }
+            if (showMemory) {
+                item {
                     Row(
-                        modifier = Modifier.fillMaxWidth().height(22.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = Color(0xFF3B82F6), modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(NexRayStore.formatBytes(txBytes), color = palette.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Schedule, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(5.dp))
-                            Text(timeStr, color = palette.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.ArrowDownward, contentDescription = null, tint = Color(0xFF3B82F6), modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(NexRayStore.formatBytes(rxBytes), color = palette.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
-                        }
+                        Icon(Icons.Default.Memory, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            "Память приложения • ${NexRayStore.formatBytes(appMemoryBytes)}",
+                            color = palette.textSecondary,
+                            fontSize = 11.sp
+                        )
                     }
                 }
             }
-        }
 
-        item {
-            if (connectionStyle == "Компактный") {
-                val timeStr = if (elapsedSec >= 3600L) {
-                    String.format(Locale.US, "%02d:%02d:%02d", elapsedSec / 3600, (elapsedSec % 3600) / 60, elapsedSec % 60)
-                } else {
-                    String.format(Locale.US, "%02d:%02d", elapsedSec / 60, elapsedSec % 60)
-                }
-                Surface(
-                    color = palette.surface,
-                    shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .border(1.dp, outerBorderColor, RoundedCornerShape(18.dp))
-                        .clickable {
-                            if (isConnected) {
-                                triggerTransition("Отключение...", 400L)
-                            } else if (selected != null) {
-                                triggerTransition("Подключение...", 550L)
-                            }
-                            onTogglePower()
+            if (!isCompact) {
+                item {
+                    AnimatedVisibility(
+                        visible = showActiveVisuals,
+                        enter = expandVertically(animationSpec = tween(250)) + fadeIn(animationSpec = tween(250)),
+                        exit = shrinkVertically(animationSpec = tween(200)) + fadeOut(animationSpec = tween(200))
+                    ) {
+                        val timeStr = if (elapsedSec >= 3600L) {
+                            String.format(Locale.US, "%02d:%02d:%02d", elapsedSec / 3600, (elapsedSec % 3600) / 60, elapsedSec % 60)
+                        } else {
+                            String.format(Locale.US, "%02d:%02d", elapsedSec / 60, elapsedSec % 60)
                         }
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(22.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = Color(0xFF3B82F6), modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(NexRayStore.formatBytes(txBytes), color = palette.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Schedule, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text(timeStr, color = palette.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.ArrowDownward, contentDescription = null, tint = Color(0xFF3B82F6), modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(NexRayStore.formatBytes(rxBytes), color = palette.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .size(52.dp)
+                                .size(148.dp)
                                 .clip(CircleShape)
                                 .background(outerRingColor)
-                                .then(
-                                    if (!showArc) {
-                                        Modifier.border(
-                                            width = if (isConnected) 1.5.dp else 1.dp,
-                                            color = if (isConnected) Color(0xFF3B82F6).copy(alpha = 0.55f) else palette.stroke,
-                                            shape = CircleShape
-                                        )
-                                    } else {
-                                        Modifier
-                                    }
+                                .border(
+                                    width = 1.dp,
+                                    color = outerBorderColor,
+                                    shape = CircleShape
                                 )
+                                .clickable {
+                                    if (isConnected) {
+                                        triggerTransition("Отключение...", 400L)
+                                    } else if (selected != null) {
+                                        triggerTransition("Подключение...", 550L)
+                                    }
+                                    onTogglePower()
+                                }
                         ) {
-                            if (showArc) {
-                                Canvas(modifier = Modifier.fillMaxSize()) {
-                                    val strokeWidth = 2.5.dp.toPx()
-                                    drawArc(
-                                        color = Color(0xFF3B82F6),
-                                        startAngle = arcRotation,
-                                        sweepAngle = 110f,
-                                        useCenter = false,
-                                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(114.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.surface)
+                                    .then(
+                                        if (!showArc && isConnected) {
+                                            Modifier.border(
+                                                width = 1.5.dp,
+                                                color = Color(0xFF3B82F6).copy(alpha = 0.55f),
+                                                shape = CircleShape
+                                            )
+                                        } else if (!showArc) {
+                                            Modifier.border(
+                                                width = 1.dp,
+                                                color = palette.stroke,
+                                                shape = CircleShape
+                                            )
+                                        } else {
+                                            Modifier
+                                        }
+                                    )
+                            ) {
+                                if (showArc) {
+                                    Canvas(modifier = Modifier.fillMaxSize()) {
+                                        val strokeWidth = 3.dp.toPx()
+                                        drawArc(
+                                            color = Color(0xFF3B82F6),
+                                            startAngle = arcRotation,
+                                            sweepAngle = 110f,
+                                            useCenter = false,
+                                            style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                                        )
+                                    }
+                                }
+
+                                AnimatedContent(
+                                    targetState = showActiveVisuals,
+                                    transitionSpec = {
+                                        (scaleIn(
+                                            animationSpec = spring(dampingRatio = 0.65f, stiffness = 400f),
+                                            initialScale = 0.75f
+                                        ) + fadeIn()) togetherWith (scaleOut(targetScale = 0.75f) + fadeOut())
+                                    },
+                                    label = "powerIconTransition"
+                                ) { active ->
+                                    Icon(
+                                        imageVector = if (active) Icons.Outlined.Shield else Icons.Default.PowerSettingsNew,
+                                        contentDescription = if (active) "Подключено" else "Power",
+                                        tint = if (active) Color(0xFF3B82F6) else palette.textSecondary,
+                                        modifier = Modifier.size(40.dp)
                                     )
                                 }
                             }
-                            AnimatedContent(
-                                targetState = showActiveVisuals,
-                                transitionSpec = {
-                                    (scaleIn(
-                                        animationSpec = spring(dampingRatio = 0.65f, stiffness = 400f),
-                                        initialScale = 0.75f
-                                    ) + fadeIn()) togetherWith (scaleOut(targetScale = 0.75f) + fadeOut())
-                                },
-                                label = "compactPowerIconTransition"
-                            ) { active ->
-                                Icon(
-                                    imageVector = if (active) Icons.Outlined.Shield else Icons.Default.PowerSettingsNew,
-                                    contentDescription = if (active) "Подключено" else "Power",
-                                    tint = if (active) Color(0xFF3B82F6) else palette.textSecondary,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
                         }
 
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = selected?.let { serverDisplayName(it.name) } ?: "Нет сервера",
-                                color = palette.textPrimary,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.5.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = when {
-                                    transitionLabel != null -> transitionLabel.orEmpty()
-                                    isConnected -> "Подключено • $timeStr"
-                                    else -> "Нажмите для подключения"
-                                },
-                                color = if (isConnected && transitionLabel == null) Color(0xFF3B82F6) else palette.textSecondary,
-                                fontSize = 12.sp
-                            )
+                        Spacer(Modifier.height(8.dp))
+
+                        val statusKey = when {
+                            transitionLabel != null -> "transition"
+                            isConnected -> "connected"
+                            else -> "disconnected"
                         }
 
-                        if (isConnected) {
-                            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.ArrowDownward, contentDescription = null, tint = Color(0xFF3B82F6), modifier = Modifier.size(12.dp))
-                                    Spacer(Modifier.width(3.dp))
-                                    Text(NexRayStore.formatBytes(rxBytes), color = palette.textPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                        AnimatedContent(
+                            targetState = statusKey,
+                            transitionSpec = {
+                                (slideInVertically { it / 2 } + fadeIn(tween(200))) togetherWith
+                                    (slideOutVertically { -it / 2 } + fadeOut(tween(150)))
+                            },
+                            label = "statusLabelTransition"
+                        ) { state ->
+                            when (state) {
+                                "transition" -> {
+                                    Text(
+                                        text = transitionLabel.orEmpty(),
+                                        color = palette.textSecondary,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
                                 }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = Color(0xFF3B82F6), modifier = Modifier.size(12.dp))
-                                    Spacer(Modifier.width(3.dp))
-                                    Text(NexRayStore.formatBytes(txBytes), color = palette.textPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                                "connected" -> {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        if (selected != null) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.Center,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                ServerFlagIcon(selected.name)
+                                                Spacer(Modifier.width(7.dp))
+                                                Text(
+                                                    text = serverDisplayName(selected.name),
+                                                    color = palette.textPrimary,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 15.5.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                else -> {
+                                    Text(
+                                        text = "Нажмите для подключения",
+                                        color = palette.textSecondary,
+                                        fontSize = 11.5.sp
+                                    )
                                 }
                             }
                         }
                     }
                 }
+            }
+
+            item {
+                if (displayedServers.isEmpty() && activeSub == null) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.FolderOpen,
+                            contentDescription = null,
+                            tint = palette.textSecondary.copy(alpha = 0.5f),
+                            modifier = Modifier.size(44.dp)
+                        )
+                        Text("Нет серверов", color = palette.textSecondary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                        Text("Вставьте ссылку на подписку или конфигурацию сервера", color = palette.textSecondary, fontSize = 12.sp)
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            Button(
+                                onClick = onShowAdd,
+                                colors = ButtonDefaults.buttonColors(containerColor = accent.copy(alpha = if (palette.isDark) 0.22f else 0.12f)),
+                                shape = RoundedCornerShape(16.dp),
+                                elevation = ButtonDefaults.buttonElevation(0.dp),
+                                modifier = Modifier.weight(1.3f).height(48.dp)
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Добавить", color = accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            Button(
+                                onClick = onPaste,
+                                colors = ButtonDefaults.buttonColors(containerColor = palette.surface),
+                                shape = RoundedCornerShape(16.dp),
+                                elevation = ButtonDefaults.buttonElevation(0.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                modifier = Modifier.weight(1f).height(48.dp).border(1.dp, palette.stroke, RoundedCornerShape(16.dp))
+                            ) {
+                                Icon(Icons.Default.ContentPaste, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Вставить", color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+                            }
+                            Surface(
+                                onClick = onScanQr,
+                                color = palette.surface,
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.size(48.dp).border(1.dp, palette.stroke, RoundedCornerShape(16.dp))
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.QrCodeScanner, contentDescription = "QR-код", tint = palette.textSecondary, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "ТЕКУЩИЙ ПРОВАЙДЕР",
+                            color = palette.textSecondary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.8.sp
+                        )
+
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = palette.surface),
+                            shape = RoundedCornerShape(20.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(1.dp, palette.stroke, RoundedCornerShape(20.dp))
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(11.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable(enabled = !alwaysExpanded) { providerExpanded = !providerExpanded },
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    if (!alwaysExpanded) {
+                                        Icon(
+                                            imageVector = if (providerExpanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight,
+                                            contentDescription = null,
+                                            tint = palette.textSecondary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = activeSub?.title?.ifEmpty { "Подписка" } ?: "Мои серверы",
+                                        color = palette.textPrimary,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 14.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Box {
+                                        val pillBg = if (palette.isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.04f)
+                                        Row(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(pillBg)
+                                                .border(0.8.dp, palette.stroke, CircleShape)
+                                                .padding(horizontal = 2.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            if (activeSub != null) {
+                                                IconButton(onClick = { onRefreshSub(activeSub) }, modifier = Modifier.size(30.dp)) {
+                                                    Icon(Icons.Default.Refresh, contentDescription = "Обновить", tint = palette.textSecondary, modifier = Modifier.size(15.dp))
+                                                }
+                                            }
+                                            IconButton(
+                                                onClick = {
+                                                    isGridView = !isGridView
+                                                    NexRayStore.setBool(ctx, "home_servers_grid", isGridView)
+                                                },
+                                                modifier = Modifier.size(30.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (isGridView) Icons.Default.ViewAgenda else Icons.Default.GridView,
+                                                    contentDescription = "Вид списка",
+                                                    tint = palette.textSecondary,
+                                                    modifier = Modifier.size(15.dp)
+                                                )
+                                            }
+                                            IconButton(onClick = onPingAll, modifier = Modifier.size(30.dp)) {
+                                                Icon(Icons.Default.Speed, contentDescription = "Пинг", tint = palette.textSecondary, modifier = Modifier.size(15.dp))
+                                            }
+                                            IconButton(onClick = { showProviderMenu = true }, modifier = Modifier.size(30.dp)) {
+                                                Icon(Icons.Default.MoreHoriz, contentDescription = "Меню", tint = palette.textSecondary, modifier = Modifier.size(16.dp))
+                                            }
+                                        }
+                                        DropdownMenu(
+                                            expanded = showProviderMenu,
+                                            onDismissRequest = { showProviderMenu = false }
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text("Настройки", color = palette.textPrimary, fontSize = 14.sp) },
+                                                leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(18.dp)) },
+                                                onClick = {
+                                                    showProviderMenu = false
+                                                    onOpenSettings()
+                                                }
+                                            )
+                                            if (activeSub != null) {
+                                                DropdownMenuItem(
+                                                    text = { Text("Поделиться", color = palette.textPrimary, fontSize = 14.sp) },
+                                                    leadingIcon = { Icon(Icons.Default.Share, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(18.dp)) },
+                                                    onClick = {
+                                                        showProviderMenu = false
+                                                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                                            type = "text/plain"
+                                                            putExtra(Intent.EXTRA_TEXT, activeSub.url)
+                                                        }
+                                                        ctx.startActivity(Intent.createChooser(sendIntent, "Поделиться подпиской"))
+                                                    }
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text("Удалить", color = Color(0xFFEF5350), fontSize = 14.sp) },
+                                                    leadingIcon = { Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = Color(0xFFEF5350), modifier = Modifier.size(18.dp)) },
+                                                    onClick = {
+                                                        showProviderMenu = false
+                                                        onDeleteSub(activeSub)
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                if (providerExpanded || alwaysExpanded) {
+                                    if (activeSub != null && activeSub.totalBytes > 0L) {
+                                        val progress = (activeSub.usedBytes.toFloat() / activeSub.totalBytes.toFloat()).coerceIn(0f, 1f)
+                                        Row(modifier = Modifier.fillMaxWidth()) {
+                                            val daysLeft = if (activeSub.expireSec > 0L) {
+                                                val diff = (activeSub.expireSec - System.currentTimeMillis() / 1000L) / 86400L
+                                                if (diff > 0) "Осталось $diff дн." else "Срок истёк"
+                                            } else "Безлимит"
+                                            Text(daysLeft, color = palette.textSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                            Text(
+                                                "${NexRayStore.formatBytes(activeSub.usedBytes)} / ${NexRayStore.formatBytes(activeSub.totalBytes)}",
+                                                color = palette.textSecondary,
+                                                fontSize = 12.sp
+                                            )
+                                        }
+                                        LinearProgressIndicator(
+                                            progress = { progress },
+                                            color = accent,
+                                            trackColor = palette.stroke,
+                                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(6.dp))
+                                        )
+                                    }
+
+                                    if (activeSub != null && activeSub.announce.isNotEmpty()) {
+                                        Text(activeSub.announce, color = palette.textSecondary, fontSize = 12.sp)
+                                    }
+
+                                    if (activeSub != null && activeSub.supportUrl.isNotEmpty()) {
+                                        FilledTonalButton(
+                                            onClick = {
+                                                runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(activeSub.supportUrl))) }
+                                            },
+                                            colors = ButtonDefaults.filledTonalButtonColors(
+                                                containerColor = if (palette.isDark) Color(0xFF262A34) else Color(0xFFE5E7EB)
+                                            ),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                            shape = CircleShape,
+                                            modifier = Modifier
+                                                .height(32.dp)
+                                                .border(1.dp, palette.stroke, CircleShape)
+                                        ) {
+                                            Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("Поддержка", color = palette.textPrimary, fontSize = 12.sp)
+                                        }
+                                    }
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.End,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        val updatedAt = activeSub?.updatedAtMillis ?: 0L
+                                        Text(
+                                            text = if (updatedAt > 0L) {
+                                                SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(updatedAt))
+                                            } else "—",
+                                            color = palette.textSecondary,
+                                            fontSize = 11.sp
+                                        )
+                                        Spacer(Modifier.width(10.dp))
+                                        Text(
+                                            text = displayedServers.size.toString(),
+                                            color = palette.textSecondary,
+                                            fontSize = 11.sp
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Icon(Icons.Default.Dns, contentDescription = "Количество серверов", tint = palette.textSecondary, modifier = Modifier.size(14.dp))
+                                    }
+
+                                    if (isGridView) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            displayedServers.chunked(2).forEach { rowServers ->
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    rowServers.forEach { srv ->
+                                                        val isSel = srv.id == selected?.id
+                                                        Column(
+                                                            modifier = Modifier
+                                                                .weight(1f)
+                                                                .clip(RoundedCornerShape(13.dp))
+                                                                .background(
+                                                                    if (isSel) accent.copy(alpha = if (palette.isDark) 0.16f else 0.08f)
+                                                                    else palette.bg.copy(alpha = 0.6f)
+                                                                )
+                                                                .border(
+                                                                    width = 1.dp,
+                                                                    color = if (isSel) accent.copy(alpha = 0.6f) else palette.stroke,
+                                                                    shape = RoundedCornerShape(13.dp)
+                                                                )
+                                                                .clickable {
+                                                                    if (isConnected && srv.id != selected?.id) {
+                                                                        triggerTransition("Подключение...", 550L)
+                                                                    }
+                                                                    onSelectServer(srv)
+                                                                }
+                                                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                        ) {
+                                                            Row(
+                                                                modifier = Modifier.fillMaxWidth(),
+                                                                verticalAlignment = Alignment.CenterVertically
+                                                            ) {
+                                                                ServerFlagIcon(srv.name)
+                                                                Spacer(Modifier.width(6.dp))
+                                                                Text(
+                                                                    text = serverDisplayName(srv.name),
+                                                                    color = palette.textPrimary,
+                                                                    fontSize = 13.sp,
+                                                                    fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                                                                    maxLines = 1,
+                                                                    overflow = TextOverflow.Ellipsis,
+                                                                    modifier = Modifier.weight(1f)
+                                                                )
+                                                            }
+                                                            Row(
+                                                                modifier = Modifier.fillMaxWidth(),
+                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                horizontalArrangement = Arrangement.SpaceBetween
+                                                            ) {
+                                                                Box(modifier = Modifier.weight(1f)) {
+                                                                    ServerProtocolMetadata(srv.rawUrl)
+                                                                }
+                                                                PingBadge(ms = srv.pingMs, modifier = Modifier.padding(start = 4.dp))
+                                                            }
+                                                        }
+                                                    }
+                                                    if (rowServers.size == 1) {
+                                                        Spacer(Modifier.weight(1f))
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            displayedServers.forEach { srv ->
+                                                val isSel = srv.id == selected?.id
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clip(RoundedCornerShape(12.dp))
+                                                        .background(
+                                                            if (isSel) accent.copy(alpha = if (palette.isDark) 0.14f else 0.08f)
+                                                            else Color.Transparent
+                                                        )
+                                                        .border(
+                                                            width = if (isSel) 1.dp else 0.dp,
+                                                            color = if (isSel) accent.copy(alpha = 0.65f) else Color.Transparent,
+                                                            shape = RoundedCornerShape(12.dp)
+                                                        )
+                                                        .clickable {
+                                                            if (isConnected && srv.id != selected?.id) {
+                                                                triggerTransition("Подключение...", 550L)
+                                                            }
+                                                            onSelectServer(srv)
+                                                        }
+                                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    ServerFlagIcon(srv.name)
+                                                    Spacer(Modifier.width(8.dp))
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(
+                                                            text = serverDisplayName(srv.name),
+                                                            color = palette.textPrimary,
+                                                            fontSize = 13.5.sp,
+                                                            fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        ServerProtocolMetadata(srv.rawUrl)
+                                                    }
+                                                    PingBadge(ms = srv.pingMs, modifier = Modifier.padding(start = 6.dp))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 18.dp)
+                        ) {
+                            Button(
+                                onClick = onShowAdd,
+                                colors = ButtonDefaults.buttonColors(containerColor = accent.copy(alpha = if (palette.isDark) 0.20f else 0.12f)),
+                                shape = RoundedCornerShape(15.dp),
+                                elevation = ButtonDefaults.buttonElevation(0.dp),
+                                modifier = Modifier.weight(1.3f).height(48.dp)
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Добавить", color = accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            Button(
+                                onClick = onPaste,
+                                colors = ButtonDefaults.buttonColors(containerColor = palette.surface),
+                                shape = RoundedCornerShape(15.dp),
+                                elevation = ButtonDefaults.buttonElevation(0.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                modifier = Modifier.weight(1f).height(48.dp).border(1.dp, palette.stroke, RoundedCornerShape(15.dp))
+                            ) {
+                                Icon(Icons.Default.ContentPaste, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Вставить", color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+                            }
+                            Surface(
+                                onClick = onScanQr,
+                                color = palette.surface,
+                                shape = RoundedCornerShape(15.dp),
+                                modifier = Modifier.size(48.dp).border(1.dp, palette.stroke, RoundedCornerShape(15.dp))
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.QrCodeScanner, contentDescription = "QR-код", tint = accent, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (isCompact) {
+            val timeStr = if (elapsedSec >= 3600L) {
+                String.format(Locale.US, "%02d:%02d:%02d", elapsedSec / 3600, (elapsedSec % 3600) / 60, elapsedSec % 60)
             } else {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                String.format(Locale.US, "%02d:%02d", elapsedSec / 60, elapsedSec % 60)
+            }
+            Surface(
+                color = palette.surface,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 15.dp)
+                    .padding(bottom = 74.dp)
+                    .shadow(8.dp, RoundedCornerShape(18.dp))
+                    .fillMaxWidth()
+                    .border(1.dp, outerBorderColor, RoundedCornerShape(18.dp))
+                    .clickable {
+                        if (isConnected) {
+                            triggerTransition("Отключение...", 400L)
+                        } else if (selected != null) {
+                            triggerTransition("Подключение...", 550L)
+                        }
+                        onTogglePower()
+                    }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(148.dp)
+                            .size(52.dp)
                             .clip(CircleShape)
                             .background(outerRingColor)
-                            .border(
-                                width = 1.dp,
-                                color = outerBorderColor,
-                                shape = CircleShape
-                            )
-                            .clickable {
-                                if (isConnected) {
-                                    triggerTransition("Отключение...", 400L)
-                                } else if (selected != null) {
-                                    triggerTransition("Подключение...", 550L)
-                                }
-                                onTogglePower()
-                            }
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(114.dp)
-                                .clip(CircleShape)
-                                .background(palette.surface)
-                                .then(
-                                    if (!showArc && isConnected) {
-                                        Modifier.border(
-                                            width = 1.5.dp,
-                                            color = Color(0xFF3B82F6).copy(alpha = 0.55f),
-                                            shape = CircleShape
-                                        )
-                                    } else if (!showArc) {
-                                        Modifier.border(
-                                            width = 1.dp,
-                                            color = palette.stroke,
-                                            shape = CircleShape
-                                        )
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                        ) {
-                            if (showArc) {
-                                Canvas(modifier = Modifier.fillMaxSize()) {
-                                    val strokeWidth = 3.dp.toPx()
-                                    drawArc(
-                                        color = Color(0xFF3B82F6),
-                                        startAngle = arcRotation,
-                                        sweepAngle = 110f,
-                                        useCenter = false,
-                                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                            .then(
+                                if (!showArc) {
+                                    Modifier.border(
+                                        width = if (isConnected) 1.5.dp else 1.dp,
+                                        color = if (isConnected) Color(0xFF3B82F6).copy(alpha = 0.55f) else palette.stroke,
+                                        shape = CircleShape
                                     )
-                                }
-                            }
-
-                            AnimatedContent(
-                                targetState = showActiveVisuals,
-                                transitionSpec = {
-                                    (scaleIn(
-                                        animationSpec = spring(dampingRatio = 0.65f, stiffness = 400f),
-                                        initialScale = 0.75f
-                                    ) + fadeIn()) togetherWith (scaleOut(targetScale = 0.75f) + fadeOut())
-                                },
-                                label = "powerIconTransition"
-                            ) { active ->
-                                Icon(
-                                    imageVector = if (active) Icons.Outlined.Shield else Icons.Default.PowerSettingsNew,
-                                    contentDescription = if (active) "Подключено" else "Power",
-                                    tint = if (active) Color(0xFF3B82F6) else palette.textSecondary,
-                                    modifier = Modifier.size(40.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(8.dp))
-
-                    val statusKey = when {
-                        transitionLabel != null -> "transition"
-                        isConnected -> "connected"
-                        else -> "disconnected"
-                    }
-
-                    AnimatedContent(
-                        targetState = statusKey,
-                        transitionSpec = {
-                            (slideInVertically { it / 2 } + fadeIn(tween(200))) togetherWith
-                                (slideOutVertically { -it / 2 } + fadeOut(tween(150)))
-                        },
-                        label = "statusLabelTransition"
-                    ) { state ->
-                        when (state) {
-                            "transition" -> {
-                                Text(
-                                    text = transitionLabel.orEmpty(),
-                                    color = palette.textSecondary,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                            "connected" -> {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    if (selected != null) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.Center,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            ServerFlagIcon(selected.name)
-                                            Spacer(Modifier.width(7.dp))
-                                            Text(
-                                                text = serverDisplayName(selected.name),
-                                                color = palette.textPrimary,
-                                                fontWeight = FontWeight.SemiBold,
-                                                fontSize = 15.5.sp,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            else -> {
-                                Text(
-                                    text = "Нажмите для подключения",
-                                    color = palette.textSecondary,
-                                    fontSize = 11.5.sp
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            if (displayedServers.isEmpty() && activeSub == null) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(
-                        Icons.Default.FolderOpen,
-                        contentDescription = null,
-                        tint = palette.textSecondary.copy(alpha = 0.5f),
-                        modifier = Modifier.size(44.dp)
-                    )
-                    Text("Нет серверов", color = palette.textSecondary, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                    Text("Вставьте ссылку на подписку или конфигурацию сервера", color = palette.textSecondary, fontSize = 12.sp)
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        Button(
-                            onClick = onShowAdd,
-                            colors = ButtonDefaults.buttonColors(containerColor = accent.copy(alpha = if (palette.isDark) 0.22f else 0.12f)),
-                            shape = RoundedCornerShape(16.dp),
-                            elevation = ButtonDefaults.buttonElevation(0.dp),
-                            modifier = Modifier.weight(1.3f).height(48.dp)
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Добавить", color = accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                        Button(
-                            onClick = onPaste,
-                            colors = ButtonDefaults.buttonColors(containerColor = palette.surface),
-                            shape = RoundedCornerShape(16.dp),
-                            elevation = ButtonDefaults.buttonElevation(0.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                            modifier = Modifier.weight(1f).height(48.dp).border(1.dp, palette.stroke, RoundedCornerShape(16.dp))
-                        ) {
-                            Icon(Icons.Default.ContentPaste, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Вставить", color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
-                        }
-                        Surface(
-                            onClick = onScanQr,
-                            color = palette.surface,
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.size(48.dp).border(1.dp, palette.stroke, RoundedCornerShape(16.dp))
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.QrCodeScanner, contentDescription = "QR-код", tint = palette.textSecondary, modifier = Modifier.size(20.dp))
-                            }
-                        }
-                    }
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "ТЕКУЩИЙ ПРОВАЙДЕР",
-                        color = palette.textSecondary,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.8.sp
-                    )
-
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = palette.surface),
-                        shape = RoundedCornerShape(20.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, palette.stroke, RoundedCornerShape(20.dp))
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(11.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable(enabled = !alwaysExpanded) { providerExpanded = !providerExpanded },
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                if (!alwaysExpanded) {
-                                    Icon(
-                                        imageVector = if (providerExpanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight,
-                                        contentDescription = null,
-                                        tint = palette.textSecondary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                Text(
-                                    text = activeSub?.title?.ifEmpty { "Подписка" } ?: "Мои серверы",
-                                    color = palette.textPrimary,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 14.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Box {
-                                    val pillBg = if (palette.isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.04f)
-                                    Row(
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .background(pillBg)
-                                            .border(0.8.dp, palette.stroke, CircleShape)
-                                            .padding(horizontal = 2.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        if (activeSub != null) {
-                                            IconButton(onClick = { onRefreshSub(activeSub) }, modifier = Modifier.size(30.dp)) {
-                                                Icon(Icons.Default.Refresh, contentDescription = "Обновить", tint = palette.textSecondary, modifier = Modifier.size(15.dp))
-                                            }
-                                        }
-                                        IconButton(
-                                            onClick = {
-                                                isGridView = !isGridView
-                                                NexRayStore.setBool(ctx, "home_servers_grid", isGridView)
-                                            },
-                                            modifier = Modifier.size(30.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = if (isGridView) Icons.Default.ViewAgenda else Icons.Default.GridView,
-                                                contentDescription = "Вид списка",
-                                                tint = palette.textSecondary,
-                                                modifier = Modifier.size(15.dp)
-                                            )
-                                        }
-                                        IconButton(onClick = onPingAll, modifier = Modifier.size(30.dp)) {
-                                            Icon(Icons.Default.Speed, contentDescription = "Пинг", tint = palette.textSecondary, modifier = Modifier.size(15.dp))
-                                        }
-                                        IconButton(onClick = { showProviderMenu = true }, modifier = Modifier.size(30.dp)) {
-                                            Icon(Icons.Default.MoreHoriz, contentDescription = "Меню", tint = palette.textSecondary, modifier = Modifier.size(16.dp))
-                                        }
-                                    }
-                                    DropdownMenu(
-                                        expanded = showProviderMenu,
-                                        onDismissRequest = { showProviderMenu = false }
-                                    ) {
-                                        DropdownMenuItem(
-                                            text = { Text("Настройки", color = palette.textPrimary, fontSize = 14.sp) },
-                                            leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(18.dp)) },
-                                            onClick = {
-                                                showProviderMenu = false
-                                                onOpenSettings()
-                                            }
-                                        )
-                                        if (activeSub != null) {
-                                            DropdownMenuItem(
-                                                text = { Text("Поделиться", color = palette.textPrimary, fontSize = 14.sp) },
-                                                leadingIcon = { Icon(Icons.Default.Share, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(18.dp)) },
-                                                onClick = {
-                                                    showProviderMenu = false
-                                                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                                        type = "text/plain"
-                                                        putExtra(Intent.EXTRA_TEXT, activeSub.url)
-                                                    }
-                                                    ctx.startActivity(Intent.createChooser(sendIntent, "Поделиться подпиской"))
-                                                }
-                                            )
-                                            DropdownMenuItem(
-                                                text = { Text("Удалить", color = Color(0xFFEF5350), fontSize = 14.sp) },
-                                                leadingIcon = { Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = Color(0xFFEF5350), modifier = Modifier.size(18.dp)) },
-                                                onClick = {
-                                                    showProviderMenu = false
-                                                    onDeleteSub(activeSub)
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                            if (providerExpanded || alwaysExpanded) {
-                                if (activeSub != null && activeSub.totalBytes > 0L) {
-                                    val progress = (activeSub.usedBytes.toFloat() / activeSub.totalBytes.toFloat()).coerceIn(0f, 1f)
-                                    Row(modifier = Modifier.fillMaxWidth()) {
-                                        val daysLeft = if (activeSub.expireSec > 0L) {
-                                            val diff = (activeSub.expireSec - System.currentTimeMillis() / 1000L) / 86400L
-                                            if (diff > 0) "Осталось $diff дн." else "Срок истёк"
-                                        } else "Безлимит"
-                                        Text(daysLeft, color = palette.textSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                                        Text(
-                                            "${NexRayStore.formatBytes(activeSub.usedBytes)} / ${NexRayStore.formatBytes(activeSub.totalBytes)}",
-                                            color = palette.textSecondary,
-                                            fontSize = 12.sp
-                                        )
-                                    }
-                                    LinearProgressIndicator(
-                                        progress = { progress },
-                                        color = accent,
-                                        trackColor = palette.stroke,
-                                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(6.dp))
-                                    )
-                                }
-
-                                if (activeSub != null && activeSub.announce.isNotEmpty()) {
-                                    Text(activeSub.announce, color = palette.textSecondary, fontSize = 12.sp)
-                                }
-
-                                if (activeSub != null && activeSub.supportUrl.isNotEmpty()) {
-                                    FilledTonalButton(
-                                        onClick = {
-                                            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(activeSub.supportUrl))) }
-                                        },
-                                        colors = ButtonDefaults.filledTonalButtonColors(
-                                            containerColor = if (palette.isDark) Color(0xFF262A34) else Color(0xFFE5E7EB)
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                        shape = CircleShape,
-                                        modifier = Modifier
-                                            .height(32.dp)
-                                            .border(1.dp, palette.stroke, CircleShape)
-                                    ) {
-                                        Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Поддержка", color = palette.textPrimary, fontSize = 12.sp)
-                                    }
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.End,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    val updatedAt = activeSub?.updatedAtMillis ?: 0L
-                                    Text(
-                                        text = if (updatedAt > 0L) {
-                                            SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(updatedAt))
-                                        } else "—",
-                                        color = palette.textSecondary,
-                                        fontSize = 11.sp
-                                    )
-                                    Spacer(Modifier.width(10.dp))
-                                    Text(
-                                        text = displayedServers.size.toString(),
-                                        color = palette.textSecondary,
-                                        fontSize = 11.sp
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    Icon(Icons.Default.Dns, contentDescription = "Количество серверов", tint = palette.textSecondary, modifier = Modifier.size(14.dp))
-                                }
-
-                                if (isGridView) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        displayedServers.chunked(2).forEach { rowServers ->
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                rowServers.forEach { srv ->
-                                                    val isSel = srv.id == selected?.id
-                                                    Column(
-                                                        modifier = Modifier
-                                                            .weight(1f)
-                                                            .clip(RoundedCornerShape(13.dp))
-                                                            .background(
-                                                                if (isSel) accent.copy(alpha = if (palette.isDark) 0.16f else 0.08f)
-                                                                else palette.bg.copy(alpha = 0.6f)
-                                                            )
-                                                            .border(
-                                                                width = 1.dp,
-                                                                color = if (isSel) accent.copy(alpha = 0.6f) else palette.stroke,
-                                                                shape = RoundedCornerShape(13.dp)
-                                                            )
-                                                            .clickable {
-                                                                if (isConnected && srv.id != selected?.id) {
-                                                                    triggerTransition("Подключение...", 550L)
-                                                                }
-                                                                onSelectServer(srv)
-                                                            }
-                                                            .padding(horizontal = 8.dp, vertical = 8.dp),
-                                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                                    ) {
-                                                        Row(
-                                                            modifier = Modifier.fillMaxWidth(),
-                                                            verticalAlignment = Alignment.CenterVertically
-                                                        ) {
-                                                            ServerFlagIcon(srv.name)
-                                                            Spacer(Modifier.width(6.dp))
-                                                            Text(
-                                                                text = serverDisplayName(srv.name),
-                                                                color = palette.textPrimary,
-                                                                fontSize = 13.sp,
-                                                                fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
-                                                                maxLines = 1,
-                                                                overflow = TextOverflow.Ellipsis,
-                                                                modifier = Modifier.weight(1f)
-                                                            )
-                                                        }
-                                                        Row(
-                                                            modifier = Modifier.fillMaxWidth(),
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.SpaceBetween
-                                                        ) {
-                                                            Box(modifier = Modifier.weight(1f)) {
-                                                                ServerProtocolMetadata(srv.rawUrl)
-                                                            }
-                                                            PingBadge(ms = srv.pingMs, modifier = Modifier.padding(start = 4.dp))
-                                                        }
-                                                    }
-                                                }
-                                                if (rowServers.size == 1) {
-                                                    Spacer(Modifier.weight(1f))
-                                                }
-                                            }
-                                        }
-                                    }
                                 } else {
-                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        displayedServers.forEach { srv ->
-                                            val isSel = srv.id == selected?.id
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .background(
-                                                        if (isSel) accent.copy(alpha = if (palette.isDark) 0.14f else 0.08f)
-                                                        else Color.Transparent
-                                                    )
-                                                    .border(
-                                                        width = if (isSel) 1.dp else 0.dp,
-                                                        color = if (isSel) accent.copy(alpha = 0.65f) else Color.Transparent,
-                                                        shape = RoundedCornerShape(12.dp)
-                                                    )
-                                                    .clickable {
-                                                        if (isConnected && srv.id != selected?.id) {
-                                                            triggerTransition("Подключение...", 550L)
-                                                        }
-                                                        onSelectServer(srv)
-                                                    }
-                                                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                ServerFlagIcon(srv.name)
-                                                Spacer(Modifier.width(8.dp))
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(
-                                                        text = serverDisplayName(srv.name),
-                                                        color = palette.textPrimary,
-                                                        fontSize = 13.5.sp,
-                                                        fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    ServerProtocolMetadata(srv.rawUrl)
-                                                }
-                                                PingBadge(ms = srv.pingMs, modifier = Modifier.padding(start = 6.dp))
-                                            }
-                                        }
-                                    }
+                                    Modifier
                                 }
+                            )
+                    ) {
+                        if (showArc) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val strokeWidth = 2.5.dp.toPx()
+                                drawArc(
+                                    color = Color(0xFF3B82F6),
+                                    startAngle = arcRotation,
+                                    sweepAngle = 110f,
+                                    useCenter = false,
+                                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                                )
                             }
                         }
+                        AnimatedContent(
+                            targetState = showActiveVisuals,
+                            transitionSpec = {
+                                (scaleIn(
+                                    animationSpec = spring(dampingRatio = 0.65f, stiffness = 400f),
+                                    initialScale = 0.75f
+                                ) + fadeIn()) togetherWith (scaleOut(targetScale = 0.75f) + fadeOut())
+                            },
+                            label = "compactPowerIconTransition"
+                        ) { active ->
+                            Icon(
+                                imageVector = if (active) Icons.Outlined.Shield else Icons.Default.PowerSettingsNew,
+                                contentDescription = if (active) "Подключено" else "Power",
+                                tint = if (active) Color(0xFF3B82F6) else palette.textSecondary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
                     }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 18.dp)
-                    ) {
-                        Button(
-                            onClick = onShowAdd,
-                            colors = ButtonDefaults.buttonColors(containerColor = accent.copy(alpha = if (palette.isDark) 0.20f else 0.12f)),
-                            shape = RoundedCornerShape(15.dp),
-                            elevation = ButtonDefaults.buttonElevation(0.dp),
-                            modifier = Modifier.weight(1.3f).height(48.dp)
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Добавить", color = accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                        Button(
-                            onClick = onPaste,
-                            colors = ButtonDefaults.buttonColors(containerColor = palette.surface),
-                            shape = RoundedCornerShape(15.dp),
-                            elevation = ButtonDefaults.buttonElevation(0.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                            modifier = Modifier.weight(1f).height(48.dp).border(1.dp, palette.stroke, RoundedCornerShape(15.dp))
-                        ) {
-                            Icon(Icons.Default.ContentPaste, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Вставить", color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
-                        }
-                        Surface(
-                            onClick = onScanQr,
-                            color = palette.surface,
-                            shape = RoundedCornerShape(15.dp),
-                            modifier = Modifier.size(48.dp).border(1.dp, palette.stroke, RoundedCornerShape(15.dp))
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.QrCodeScanner, contentDescription = "QR-код", tint = accent, modifier = Modifier.size(20.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = selected?.let { serverDisplayName(it.name) } ?: "Нет сервера",
+                            color = palette.textPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = when {
+                                transitionLabel != null -> transitionLabel.orEmpty()
+                                isConnected -> "Подключено • $timeStr"
+                                else -> "Нажмите для подключения"
+                            },
+                            color = if (isConnected && transitionLabel == null) Color(0xFF3B82F6) else palette.textSecondary,
+                            fontSize = 12.sp
+                        )
+                    }
+
+                    if (isConnected) {
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.ArrowDownward, contentDescription = null, tint = Color(0xFF3B82F6), modifier = Modifier.size(12.dp))
+                                Spacer(Modifier.width(3.dp))
+                                Text(NexRayStore.formatBytes(rxBytes), color = palette.textPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = Color(0xFF3B82F6), modifier = Modifier.size(12.dp))
+                                Spacer(Modifier.width(3.dp))
+                                Text(NexRayStore.formatBytes(txBytes), color = palette.textPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
                             }
                         }
                     }
@@ -1811,7 +1797,6 @@ fun SubscriptionSettingsSheet(
                 .fillMaxHeight(0.92f)
                 .navigationBarsPadding()
         ) {
-            // 1. Шапка
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1861,7 +1846,6 @@ fun SubscriptionSettingsSheet(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // 2. Секция «Название»
                 item {
                     SubSettingsSectionHeader(
                         icon = Icons.Default.Edit,
@@ -1887,7 +1871,6 @@ fun SubscriptionSettingsSheet(
                     )
                 }
 
-                // 3. Секция «Видимость»
                 item {
                     SubSettingsSectionHeader(
                         icon = Icons.Default.Visibility,
@@ -1978,7 +1961,6 @@ fun SubscriptionSettingsSheet(
                     }
                 }
 
-                // 4. Секция «Ссылки» (если у подписки есть supportUrl)
                 if (sub.supportUrl.isNotBlank()) {
                     item {
                         SubSettingsSectionHeader(
@@ -2030,7 +2012,6 @@ fun SubscriptionSettingsSheet(
                     }
                 }
 
-                // 5. Секция «Интервал обновления»
                 item {
                     SubSettingsSectionHeader(
                         icon = Icons.Default.Schedule,
@@ -2134,7 +2115,6 @@ fun SubscriptionSettingsSheet(
                     }
                 }
 
-                // 6. Карточки с выпадающими меню
                 item {
                     val selectedDisplayLabel = pingDisplayOptions.find { it.first == pingDisplayMode }?.second ?: "Время (мс)"
                     SubSettingsDropdownCard(
@@ -2220,7 +2200,6 @@ fun SubscriptionSettingsSheet(
                     )
                 }
 
-                // 7. Секция «DNS туннеля»
                 item {
                     SubSettingsSectionHeader(
                         icon = Icons.Default.Dns,
@@ -2266,7 +2245,6 @@ fun SubscriptionSettingsSheet(
                 }
             }
 
-            // 8. Кнопка сохранения
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

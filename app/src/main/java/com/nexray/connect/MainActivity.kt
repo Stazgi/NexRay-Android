@@ -20,6 +20,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -38,6 +42,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -779,12 +785,27 @@ fun HomeTabScreen(
 ) {
     val ctx = LocalContext.current
     val palette = LocalAppColors.current
-    val activeColor = if (isConnected) Color(0xFF3B82F6) else accent
+    val scope = rememberCoroutineScope()
     val showMemory = remember { NexRayStore.getBool(ctx, "memory_monitoring", false) }
     var appMemoryBytes by remember { mutableStateOf(0L) }
     var providerExpanded by remember { mutableStateOf(true) }
     var showProviderMenu by remember { mutableStateOf(false) }
     var isGridView by remember { mutableStateOf(NexRayStore.getBool(ctx, "home_servers_grid", true)) }
+
+    var transitionLabel by remember { mutableStateOf<String?>(null) }
+    var transitionJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+
+    fun triggerTransition(label: String, durationMs: Long) {
+        transitionJob?.cancel()
+        transitionLabel = label
+        transitionJob = scope.launch {
+            delay(durationMs)
+            if (transitionLabel == label) {
+                transitionLabel = null
+            }
+        }
+    }
+
     val activeSub = remember(subs, selected) {
         subs.find { it.url == selected?.subUrl } ?: subs.firstOrNull()
     }
@@ -796,6 +817,40 @@ fun HomeTabScreen(
             servers
         }
     }
+
+    val showActiveVisuals = isConnected || transitionLabel == "Подключение..."
+    val showArc = transitionLabel != null || isLoading
+
+    val outerRingColor by animateColorAsState(
+        targetValue = if (showActiveVisuals) {
+            Color(0xFF3B82F6).copy(alpha = 0.14f)
+        } else {
+            palette.ringOuter.copy(alpha = 0.6f)
+        },
+        animationSpec = tween(durationMillis = 250),
+        label = "outerRingColor"
+    )
+
+    val outerBorderColor by animateColorAsState(
+        targetValue = if (showActiveVisuals) {
+            Color(0xFF3B82F6).copy(alpha = 0.45f)
+        } else {
+            palette.stroke.copy(alpha = 0.6f)
+        },
+        animationSpec = tween(durationMillis = 250),
+        label = "outerBorderColor"
+    )
+
+    val infiniteTransition = rememberInfiniteTransition(label = "vpnArcTransition")
+    val arcRotation by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "arcRotation"
+    )
 
     LaunchedEffect(showMemory) {
         while (showMemory) {
@@ -845,8 +900,12 @@ fun HomeTabScreen(
             }
         }
 
-        if (isConnected) {
-            item {
+        item {
+            AnimatedVisibility(
+                visible = showActiveVisuals,
+                enter = expandVertically(animationSpec = tween(250)) + fadeIn(animationSpec = tween(250)),
+                exit = shrinkVertically(animationSpec = tween(200)) + fadeOut(animationSpec = tween(200))
+            ) {
                 val timeStr = if (elapsedSec >= 3600L) {
                     String.format(Locale.US, "%02d:%02d:%02d", elapsedSec / 3600, (elapsedSec % 3600) / 60, elapsedSec % 60)
                 } else {
@@ -886,16 +945,20 @@ fun HomeTabScreen(
                     modifier = Modifier
                         .size(176.dp)
                         .clip(CircleShape)
-                        .background(
-                            if (isConnected) Color(0xFF3B82F6).copy(alpha = 0.14f)
-                            else palette.ringOuter.copy(alpha = 0.6f)
-                        )
+                        .background(outerRingColor)
                         .border(
                             width = 1.dp,
-                            color = if (isConnected) Color(0xFF3B82F6).copy(alpha = 0.45f) else palette.stroke.copy(alpha = 0.6f),
+                            color = outerBorderColor,
                             shape = CircleShape
                         )
-                        .clickable { onTogglePower() }
+                        .clickable {
+                            if (isConnected) {
+                                triggerTransition("Отключение...", 400L)
+                            } else if (selected != null) {
+                                triggerTransition("Подключение...", 550L)
+                            }
+                            onTogglePower()
+                        }
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
@@ -903,55 +966,123 @@ fun HomeTabScreen(
                             .size(138.dp)
                             .clip(CircleShape)
                             .background(palette.surface)
-                            .border(
-                                width = if (isConnected) 1.5.dp else 1.dp,
-                                color = if (isConnected) Color(0xFF3B82F6).copy(alpha = 0.45f) else palette.stroke,
-                                shape = CircleShape
+                            .then(
+                                if (!showArc && isConnected) {
+                                    Modifier.border(
+                                        width = 1.5.dp,
+                                        color = Color(0xFF3B82F6).copy(alpha = 0.55f),
+                                        shape = CircleShape
+                                    )
+                                } else if (!showArc) {
+                                    Modifier.border(
+                                        width = 1.dp,
+                                        color = palette.stroke,
+                                        shape = CircleShape
+                                    )
+                                } else {
+                                    Modifier
+                                }
                             )
                     ) {
-                        Icon(
-                            imageVector = if (isConnected) Icons.Default.Shield else Icons.Default.PowerSettingsNew,
-                            contentDescription = if (isConnected) "Подключено" else "Power",
-                            tint = if (isConnected) Color(0xFF3B82F6) else palette.textSecondary,
-                            modifier = Modifier.size(48.dp)
-                        )
+                        if (showArc) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val strokeWidth = 3.dp.toPx()
+                                drawArc(
+                                    color = Color(0xFF3B82F6),
+                                    startAngle = arcRotation,
+                                    sweepAngle = 110f,
+                                    useCenter = false,
+                                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                                )
+                            }
+                        }
+
+                        AnimatedContent(
+                            targetState = showActiveVisuals,
+                            transitionSpec = {
+                                (scaleIn(
+                                    animationSpec = spring(dampingRatio = 0.65f, stiffness = 400f),
+                                    initialScale = 0.75f
+                                ) + fadeIn()) togetherWith (scaleOut(targetScale = 0.75f) + fadeOut())
+                            },
+                            label = "powerIconTransition"
+                        ) { active ->
+                            Icon(
+                                imageVector = if (active) Icons.Outlined.Shield else Icons.Default.PowerSettingsNew,
+                                contentDescription = if (active) "Подключено" else "Power",
+                                tint = if (active) Color(0xFF3B82F6) else palette.textSecondary,
+                                modifier = Modifier.size(48.dp)
+                            )
+                        }
                     }
                 }
 
                 Spacer(Modifier.height(8.dp))
-                if (isConnected) {
-                    if (selected != null) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            ServerFlagIcon(selected.name)
-                            Spacer(Modifier.width(7.dp))
+
+                val statusKey = when {
+                    transitionLabel != null -> "transition"
+                    isConnected -> "connected"
+                    else -> "disconnected"
+                }
+
+                AnimatedContent(
+                    targetState = statusKey,
+                    transitionSpec = {
+                        (slideInVertically { it / 2 } + fadeIn(tween(200))) togetherWith
+                            (slideOutVertically { -it / 2 } + fadeOut(tween(150)))
+                    },
+                    label = "statusLabelTransition"
+                ) { state ->
+                    when (state) {
+                        "transition" -> {
                             Text(
-                                text = serverDisplayName(selected.name),
-                                color = palette.textPrimary,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 15.5.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                text = transitionLabel.orEmpty(),
+                                color = palette.textSecondary,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        "connected" -> {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                if (selected != null) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        ServerFlagIcon(selected.name)
+                                        Spacer(Modifier.width(7.dp))
+                                        Text(
+                                            text = serverDisplayName(selected.name),
+                                            color = palette.textPrimary,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 15.5.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = "Проверить",
+                                    modifier = Modifier.clickable { onPingAll() },
+                                    color = Color(0xFF3B82F6),
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                        else -> {
+                            Text(
+                                text = "Нажмите для подключения",
+                                color = palette.textSecondary,
+                                fontSize = 11.5.sp
                             )
                         }
                     }
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "Проверить",
-                        modifier = Modifier.clickable { onPingAll() },
-                        color = Color(0xFF3B82F6),
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                } else {
-                    Text(
-                        text = "Нажмите для подключения",
-                        color = palette.textSecondary,
-                        fontSize = 11.5.sp
-                    )
                 }
             }
         }
@@ -1027,7 +1158,7 @@ fun HomeTabScreen(
                             .fillMaxWidth()
                             .border(1.dp, palette.stroke, RoundedCornerShape(20.dp))
                     ) {
-                    Column(
+                        Column(
                             modifier = Modifier.padding(11.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
@@ -1218,7 +1349,12 @@ fun HomeTabScreen(
                                                                 color = if (isSel) accent.copy(alpha = 0.6f) else palette.stroke,
                                                                 shape = RoundedCornerShape(13.dp)
                                                             )
-                                                            .clickable { onSelectServer(srv) }
+                                                            .clickable {
+                                                                if (isConnected && srv.id != selected?.id) {
+                                                                    triggerTransition("Подключение...", 550L)
+                                                                }
+                                                                onSelectServer(srv)
+                                                            }
                                                             .padding(horizontal = 8.dp, vertical = 8.dp),
                                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                                     ) {
@@ -1256,7 +1392,7 @@ fun HomeTabScreen(
                                             }
                                         }
                                     }
-                                    } else {
+                                } else {
                                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         displayedServers.forEach { srv ->
                                             val isSel = srv.id == selected?.id
@@ -1273,7 +1409,12 @@ fun HomeTabScreen(
                                                         color = if (isSel) accent.copy(alpha = 0.65f) else Color.Transparent,
                                                         shape = RoundedCornerShape(12.dp)
                                                     )
-                                                    .clickable { onSelectServer(srv) }
+                                                    .clickable {
+                                                        if (isConnected && srv.id != selected?.id) {
+                                                            triggerTransition("Подключение...", 550L)
+                                                        }
+                                                        onSelectServer(srv)
+                                                    }
                                                     .padding(horizontal = 10.dp, vertical = 6.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {

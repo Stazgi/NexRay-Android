@@ -813,30 +813,29 @@ fun HomeTabScreen(
             .fillMaxSize()
             .padding(horizontal = 20.dp),
         contentPadding = PaddingValues(
-            top = 12.dp,
-            bottom = 110.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            top = 8.dp,
+            bottom = 128.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         ),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(32.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(accent.copy(alpha = 0.12f))
+                        .background(accent.copy(alpha = 0.14f))
                 ) {
-                    Icon(Icons.Default.Shield, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Shield, contentDescription = null, tint = accent, modifier = Modifier.size(17.dp))
                 }
                 Spacer(Modifier.width(10.dp))
-                Text("NexRay", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = accent)
-                Spacer(Modifier.width(8.dp))
+                Text("NexRay", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
+                Spacer(Modifier.width(6.dp))
                 Text("v1.0.0", fontSize = 12.sp, color = palette.textSecondary)
                 Spacer(Modifier.weight(1f))
                 if (isLoading) {
                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = accent)
-                    Spacer(Modifier.width(8.dp))
                 }
             }
         }
@@ -864,38 +863,38 @@ fun HomeTabScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(24.dp)
+                    .height(22.dp)
                     .alpha(if (isConnected) 1f else 0f),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = activeColor, modifier = Modifier.size(15.dp))
+                    Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = activeColor, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(NexRayStore.formatBytes(txBytes), color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Text(NexRayStore.formatBytes(txBytes), color = palette.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Schedule, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(15.dp))
+                    Icon(Icons.Default.Schedule, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(5.dp))
-                    Text(timeStr, color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Text(timeStr, color = palette.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.ArrowDownward, contentDescription = null, tint = activeColor, modifier = Modifier.size(15.dp))
+                    Icon(Icons.Default.ArrowDownward, contentDescription = null, tint = activeColor, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text(NexRayStore.formatBytes(rxBytes), color = palette.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Text(NexRayStore.formatBytes(rxBytes), color = palette.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
 
         item {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(160.dp)
+                        .size(124.dp)
                         .clip(CircleShape)
                         .background(
                             if (isConnected) Color(0xFF3B82F6).copy(alpha = 0.14f)
@@ -910,12 +909,12 @@ fun HomeTabScreen(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(150.dp)
+                            .size(114.dp)
                             .shadow(if (palette.isDark) 0.dp else 6.dp, CircleShape)
                             .clip(CircleShape)
                             .background(palette.surface)
                             .border(
-                                width = if (isConnected) 2.5.dp else 1.dp,
+                                width = if (isConnected) 2.2.dp else 1.dp,
                                 color = if (isConnected) activeColor else palette.stroke,
                                 shape = CircleShape
                             )
@@ -925,28 +924,29 @@ fun HomeTabScreen(
                             Icons.Default.PowerSettingsNew,
                             contentDescription = "Power",
                             tint = activeColor,
-                            modifier = Modifier.size(42.dp)
+                            modifier = Modifier.size(36.dp)
                         )
                     }
                 }
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = selected?.name ?: "Сервер не выбран",
                     color = palette.textPrimary,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 16.sp,
+                    fontSize = 15.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(2.dp))
                 Text(
-                    text = if (isConnected) "Подключено" else "Нажмите на кнопку для подключения",
+                    text = if (isConnected) "Подключено" else "Нажмите для подключения",
                     color = if (isConnected) Color(0xFF3B82F6) else palette.textSecondary,
-                    fontSize = 12.sp
+                    fontSize = 11.5.sp
                 )
             }
         }
+        
         item {
             if (displayedServers.isEmpty() && activeSub == null) {
                 Column(
@@ -1044,42 +1044,41 @@ fun HomeTabScreen(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
-                                if (activeSub != null) {
-                                    IconButton(
-                                        onClick = { onRefreshSub(activeSub) },
-                                        modifier = Modifier.size(28.dp).clip(CircleShape).background(palette.bg)
-                                    ) {
-                                        Icon(Icons.Default.Refresh, contentDescription = "Обновить", tint = palette.textSecondary, modifier = Modifier.size(15.dp))
+                            val pillBg = if (palette.isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.04f)
+                                Row(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(pillBg)
+                                        .border(0.8.dp, palette.stroke, CircleShape)
+                                        .padding(horizontal = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (activeSub != null) {
+                                        IconButton(onClick = { onRefreshSub(activeSub) }, modifier = Modifier.size(30.dp)) {
+                                            Icon(Icons.Default.Refresh, contentDescription = "Обновить", tint = palette.textSecondary, modifier = Modifier.size(15.dp))
+                                        }
                                     }
-                                }
-                                IconButton(
-                                    onClick = {
-                                        isGridView = !isGridView
-                                        NexRayStore.setBool(ctx, "home_servers_grid", isGridView)
-                                    },
-                                    modifier = Modifier.size(28.dp).clip(CircleShape).background(palette.bg)
-                                ) {
-                                    Icon(
-                                        imageVector = if (isGridView) Icons.Default.ViewAgenda else Icons.Default.GridView,
-                                        contentDescription = "Вид списка",
-                                        tint = palette.textSecondary,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                }
-                                IconButton(
-                                    onClick = onPingAll,
-                                    modifier = Modifier.size(28.dp).clip(CircleShape).background(palette.bg)
-                                ) {
-                                    Icon(Icons.Default.Speed, contentDescription = "Пинг", tint = palette.textSecondary, modifier = Modifier.size(15.dp))
-                                }
-                                Box {
                                     IconButton(
-                                        onClick = { showProviderMenu = true },
-                                        modifier = Modifier.size(28.dp).clip(CircleShape).background(palette.bg)
+                                        onClick = {
+                                            isGridView = !isGridView
+                                            NexRayStore.setBool(ctx, "home_servers_grid", isGridView)
+                                        },
+                                        modifier = Modifier.size(30.dp)
                                     ) {
+                                        Icon(
+                                            imageVector = if (isGridView) Icons.Default.ViewAgenda else Icons.Default.GridView,
+                                            contentDescription = "Вид списка",
+                                            tint = palette.textSecondary,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                    }
+                                    IconButton(onClick = onPingAll, modifier = Modifier.size(30.dp)) {
+                                        Icon(Icons.Default.Speed, contentDescription = "Пинг", tint = palette.textSecondary, modifier = Modifier.size(15.dp))
+                                    }
+                                    IconButton(onClick = { showProviderMenu = true }, modifier = Modifier.size(30.dp)) {
                                         Icon(Icons.Default.MoreHoriz, contentDescription = "Меню", tint = palette.textSecondary, modifier = Modifier.size(16.dp))
                                     }
-                                    
+                                }
                                     DropdownMenu(
                                         expanded = showProviderMenu,
                                         onDismissRequest = { showProviderMenu = false }

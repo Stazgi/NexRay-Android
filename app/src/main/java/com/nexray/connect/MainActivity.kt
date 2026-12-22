@@ -811,22 +811,12 @@ fun HomeTabScreen(
             .padding(horizontal = 15.dp),
         contentPadding = PaddingValues(
             top = 8.dp,
-            bottom = 128.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            bottom = 140.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         ),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(accent.copy(alpha = 0.14f))
-                ) {
-                    Icon(Icons.Default.Shield, contentDescription = null, tint = accent, modifier = Modifier.size(17.dp))
-                }
-                Spacer(Modifier.width(10.dp))
                 Text("NexRay", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
                 Spacer(Modifier.width(6.dp))
                 Text("v1.0.0", fontSize = 12.sp, color = palette.textSecondary)
@@ -891,7 +881,7 @@ fun HomeTabScreen(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(124.dp)
+                        .size(152.dp)
                         .clip(CircleShape)
                         .background(
                             if (isConnected) Color(0xFF3B82F6).copy(alpha = 0.14f)
@@ -899,30 +889,43 @@ fun HomeTabScreen(
                         )
                         .border(
                             width = 1.dp,
-                            color = if (isConnected) Color(0xFF3B82F6).copy(alpha = 0.55f) else palette.stroke,
+                            color = if (isConnected) Color(0xFF3B82F6).copy(alpha = 0.45f) else palette.stroke,
                             shape = CircleShape
                         )
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(114.dp)
-                            .shadow(if (palette.isDark) 0.dp else 6.dp, CircleShape)
+                            .size(132.dp)
                             .clip(CircleShape)
-                            .background(palette.surface)
+                            .background(palette.surface.copy(alpha = 0.35f))
                             .border(
-                                width = if (isConnected) 2.2.dp else 1.dp,
-                                color = if (isConnected) activeColor else palette.stroke,
+                                width = 1.dp,
+                                color = if (isConnected) activeColor.copy(alpha = 0.65f) else palette.stroke,
                                 shape = CircleShape
                             )
-                            .clickable { onTogglePower() }
                     ) {
-                        Icon(
-                            Icons.Default.PowerSettingsNew,
-                            contentDescription = "Power",
-                            tint = activeColor,
-                            modifier = Modifier.size(36.dp)
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(116.dp)
+                                .shadow(if (palette.isDark) 0.dp else 6.dp, CircleShape)
+                                .clip(CircleShape)
+                                .background(if (isConnected) activeColor else palette.surface)
+                                .border(
+                                    width = 1.dp,
+                                    color = if (isConnected) activeColor else palette.stroke,
+                                    shape = CircleShape
+                                )
+                                .clickable { onTogglePower() }
+                        ) {
+                            Icon(
+                                Icons.Default.PowerSettingsNew,
+                                contentDescription = "Power",
+                                tint = if (isConnected) Color.White else accent,
+                                modifier = Modifier.size(42.dp)
+                            )
+                        }
                     }
                 }
 
@@ -1144,10 +1147,14 @@ fun HomeTabScreen(
                                         onClick = {
                                             runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(activeSub.supportUrl))) }
                                         },
-                                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = palette.bg),
+                                        colors = ButtonDefaults.filledTonalButtonColors(
+                                            containerColor = if (palette.isDark) Color(0xFF262A34) else Color(0xFFE5E7EB)
+                                        ),
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier.height(32.dp)
+                                        shape = CircleShape,
+                                        modifier = Modifier
+                                            .height(32.dp)
+                                            .border(1.dp, palette.stroke, CircleShape)
                                     ) {
                                         Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
                                         Spacer(Modifier.width(6.dp))
@@ -1283,7 +1290,9 @@ fun HomeTabScreen(
                     }
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 18.dp)
                     ) {
                         Button(
                             onClick = onShowAdd,

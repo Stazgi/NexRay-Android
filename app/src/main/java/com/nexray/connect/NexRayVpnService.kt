@@ -96,7 +96,8 @@ class NexRayVpnService : VpnService() {
             }
         }
     }
-        private var vpnInterface: ParcelFileDescriptor? = null
+
+    private var vpnInterface: ParcelFileDescriptor? = null
     private var coreController: CoreController? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var isReceiverRegistered = false
@@ -146,10 +147,11 @@ class NexRayVpnService : VpnService() {
 
         val vlessUrl = intent?.getStringExtra("vless_url") ?: return START_NOT_STICKY
         currentServerName = intent.getStringExtra("server_name")?.takeIf { it.isNotBlank() } ?: "Туннель активен"
+        val subUrl = intent?.getStringExtra("sub_url").orEmpty()
         startForegroundNotification()
         Thread {
             stopTunnelResources()
-            startVpn(vlessUrl)
+            startVpn(vlessUrl, subUrl)
         }.start()
         return START_STICKY
     }
@@ -171,7 +173,8 @@ class NexRayVpnService : VpnService() {
                 .putExtra(EXTRA_ERROR, error)
         )
     }
-        private fun buildTunnelNotification(contentText: String): Notification {
+
+    private fun buildTunnelNotification(contentText: String): Notification {
         val channelId = "nexray_vpn"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(channelId, "NexRay Tunnel", NotificationManager.IMPORTANCE_LOW).apply {
@@ -250,7 +253,8 @@ class NexRayVpnService : VpnService() {
             }
         }.start()
     }
-        private fun startVpn(vlessUrl: String) {
+
+    private fun startVpn(vlessUrl: String, subUrl: String = "") {
         try {
             val ctx = applicationContext
             val useWakeLock = NexRayStore.getBool(ctx, "wake_lock", false)
@@ -313,7 +317,7 @@ class NexRayVpnService : VpnService() {
                 return
             }
 
-            val dnsList = resolveDnsServers(ctx)
+            val dnsList = resolveDnsServers(ctx, subUrl)
             val killSwitch = NexRayStore.getBool(ctx, "kill_switch", false)
             val builder = Builder()
                 .setSession("NexRay")
@@ -376,7 +380,15 @@ class NexRayVpnService : VpnService() {
             stopVpn("Не удалось запустить VPN-туннель")
         }
     }
-        private fun resolveDnsServers(ctx: Context): List<String> {
+
+    private fun resolveDnsServers(ctx: Context, subUrl: String = ""): List<String> {
+        if (subUrl.isNotEmpty()) {
+            val customSubDns = NexRayStore.getStr(ctx, "sub_${subUrl.hashCode()}_tunnel_dns", "").trim()
+            if (customSubDns.isNotEmpty()) {
+                val parsed = customSubDns.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                if (parsed.isNotEmpty()) return parsed
+            }
+        }
         return when (NexRayStore.getStr(ctx, "dns_mode", "cf_google")) {
             "system" -> {
                 val connectivity = getSystemService(ConnectivityManager::class.java)
@@ -492,7 +504,8 @@ class NexRayVpnService : VpnService() {
         }
         return rules
     }
-        private fun buildXrayConfig(urlStr: String): String? {
+
+    private fun buildXrayConfig(urlStr: String): String? {
         return try {
             val ctx = applicationContext
             val bypassRu = NexRayStore.getBool(ctx, "bypass_ru", true)
@@ -520,14 +533,14 @@ class NexRayVpnService : VpnService() {
                     logObj.put("access", accPath)
                 }
             }
-            
+
             val trimmed = urlStr.trim()
             if (trimmed.startsWith("{")) {
                 val root = JSONObject(trimmed)
                 root.remove("remarks")
                 root.put("inbounds", inbounds)
                 root.put("log", logObj)
-                
+
                 val outboundsArr = root.optJSONArray("outbounds") ?: JSONArray()
                 var hasDirect = false
                 var hasBlock = false

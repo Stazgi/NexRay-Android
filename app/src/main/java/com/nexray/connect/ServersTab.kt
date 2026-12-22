@@ -65,6 +65,7 @@ private fun detectProtocolName(rawUrl: String): String {
         else -> "VLESS"
     }
 }
+
 internal fun formatServerSubtitle(rawUrl: String): String {
     val trimmed = rawUrl.trim()
     if (trimmed.startsWith("{")) {
@@ -128,6 +129,7 @@ internal fun serverDisplayName(name: String): String {
         .replace(Regex("""\s{2,}"""), " ")
         .trim()
 }
+
 @Composable
 internal fun ServerFlagIcon(name: String) {
     val palette = LocalAppColors.current
@@ -209,7 +211,8 @@ fun ServersTabScreen(
             else -> matches
         }
     }
-        Column(
+
+    Column(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)
     ) {
         Spacer(Modifier.height(10.dp))
@@ -300,7 +303,8 @@ fun ServersTabScreen(
             val subUrls = subs.map { it.url.trimEnd('/') }.toSet()
             filtered.filterNot { it.isFromSub && it.subUrl.trimEnd('/') in subUrls }
         }
-                LazyColumn(
+
+        LazyColumn(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(
@@ -308,9 +312,18 @@ fun ServersTabScreen(
             )
         ) {
             subs.forEach { subInfo ->
-                val subServers = filtered.filter { it.isFromSub && it.subUrl.trimEnd('/') == subInfo.url.trimEnd('/') }
+                val rawSubServers = filtered.filter { it.isFromSub && it.subUrl.trimEnd('/') == subInfo.url.trimEnd('/') }
+                val subPrefix = "sub_${subInfo.url.hashCode()}_"
+                val sortMode = NexRayStore.getStr(ctx, "${subPrefix}server_sort", "По умолчанию")
+                val subServers = when (sortMode) {
+                    "По пингу" -> rawSubServers.sortedBy { it.pingMs?.takeIf { ms -> ms > 0 } ?: Int.MAX_VALUE }
+                    "По имени" -> rawSubServers.sortedBy { serverDisplayName(it.name).lowercase() }
+                    else -> rawSubServers
+                }
+                val alwaysExpanded = NexRayStore.getBool(ctx, "${subPrefix}always_expanded", false)
                 item(key = subInfo.url) {
-                    var expanded by remember { mutableStateOf(true) }
+                    var expanded by remember(subInfo.url, alwaysExpanded) { mutableStateOf(true) }
+                    val isExpanded = if (alwaysExpanded) true else expanded
                     Surface(
                         color = palette.surface,
                         shape = RoundedCornerShape(22.dp),
@@ -325,16 +338,18 @@ fun ServersTabScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
-                                    .clickable { expanded = !expanded },
+                                    .clickable(enabled = !alwaysExpanded) { expanded = !expanded },
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = if (expanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight,
-                                    contentDescription = null,
-                                    tint = palette.textSecondary,
-                                    modifier = Modifier.size(19.dp)
-                                )
-                                Spacer(Modifier.width(6.dp))
+                                if (!alwaysExpanded) {
+                                    Icon(
+                                        imageVector = if (isExpanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight,
+                                        contentDescription = null,
+                                        tint = palette.textSecondary,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                }
                                 Text(
                                     text = subInfo.title.ifEmpty { "Активная подписка" },
                                     color = palette.textPrimary,
@@ -365,7 +380,8 @@ fun ServersTabScreen(
                                     Icon(Icons.Default.DeleteOutline, contentDescription = "Удалить", tint = Color(0xFFEF5350), modifier = Modifier.size(17.dp))
                                 }
                             }
-                                                        if (expanded) {
+
+                            if (isExpanded) {
                                 if (subInfo.totalBytes > 0L) {
                                     val progress = (subInfo.usedBytes.toFloat() / subInfo.totalBytes.toFloat()).coerceIn(0f, 1f)
                                     Row(modifier = Modifier.fillMaxWidth()) {
@@ -463,7 +479,8 @@ fun ServersTabScreen(
                     }
                 }
             }
-                        if (standaloneServers.isNotEmpty()) {
+
+            if (standaloneServers.isNotEmpty()) {
                 item(key = "standalone_group") {
                     Surface(
                         color = palette.surface,

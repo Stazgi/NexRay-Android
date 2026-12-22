@@ -39,7 +39,7 @@ data class SubInfo(
 )
 
 object NexRayStore {
-        private const val PREFS = "nexray_prefs"
+    private const val PREFS = "nexray_prefs"
     private const val TUNNEL_LOGS = "tunnel_logs"
 
     fun getXrayErrorLogFile(ctx: Context): java.io.File = java.io.File(ctx.filesDir, "xray_error.log")
@@ -76,6 +76,7 @@ object NexRayStore {
         runCatching { getXrayErrorLogFile(ctx).writeText("") }
         runCatching { getXrayAccessLogFile(ctx).writeText("") }
     }
+
     fun saveServers(ctx: Context, list: List<ServerItem>) {
         val arr = JSONArray()
         list.forEach {
@@ -198,7 +199,8 @@ object NexRayStore {
     fun setInt(ctx: Context, key: String, v: Int) {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(key, v).apply()
     }
-        fun getThemeMode(ctx: Context): String =
+
+    fun getThemeMode(ctx: Context): String =
         getStr(ctx, "theme_mode", "dark")
 
     fun setThemeMode(ctx: Context, mode: String) {
@@ -233,7 +235,8 @@ object NexRayStore {
         val digest = MessageDigest.getInstance("SHA-256").digest(raw.toByteArray())
         return digest.take(8).joinToString("") { "%02X".format(it) }
     }
-        private fun parseHeaderText(raw: String?): String {
+
+    private fun parseHeaderText(raw: String?): String {
         if (raw.isNullOrBlank()) return ""
         return if (raw.startsWith("base64:")) {
             decodeB64(raw.removePrefix("base64:")) ?: raw
@@ -330,7 +333,8 @@ object NexRayStore {
                 ServerItem(name = name, rawUrl = link, isFromSub = isSub, subUrl = subUrl)
             }
     }
-            fun getSelectedApps(ctx: Context): Set<String> =
+
+    fun getSelectedApps(ctx: Context): Set<String> =
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getStringSet("selected_apps", emptySet()) ?: emptySet()
 
     fun setSelectedApps(ctx: Context, apps: Set<String>) {
@@ -350,10 +354,35 @@ object NexRayStore {
         val serialized = rules.joinToString("\n") { "${it.first}|${it.second}" }
         setStr(ctx, "custom_domain_rules", serialized)
     }
-        fun measurePing(ctx: Context, rawUrl: String): Int {
-        val proto = getStr(ctx, "ping_protocol", "xray_http")
+
+    fun measurePing(ctx: Context, rawUrl: String, subUrl: String = ""): Int {
+        val prefix = if (subUrl.isNotEmpty()) "sub_${subUrl.hashCode()}_" else ""
+
+        val proto = if (prefix.isNotEmpty()) {
+            val customProto = getStr(ctx, "${prefix}ping_protocol", "")
+            if (customProto.isNotEmpty()) {
+                when (customProto) {
+                    "NexRay Ping" -> "xray_http"
+                    "TCP Connect" -> "tcp"
+                    "HTTP GET" -> "http_get"
+                    "HTTP HEAD" -> "http_head"
+                    else -> customProto
+                }
+            } else {
+                getStr(ctx, "ping_protocol", "xray_http")
+            }
+        } else {
+            getStr(ctx, "ping_protocol", "xray_http")
+        }
+
         val timeoutMs = (getInt(ctx, "ping_timeout", 3).coerceIn(1, 15)) * 1000
-        val testUrl = getStr(ctx, "ping_url", "https://www.gstatic.com/generate_204")
+
+        val testUrl = if (prefix.isNotEmpty()) {
+            val customUrl = getStr(ctx, "${prefix}ping_url", "")
+            if (customUrl.isNotEmpty()) customUrl else getStr(ctx, "ping_url", "https://www.gstatic.com/generate_204")
+        } else {
+            getStr(ctx, "ping_url", "https://www.gstatic.com/generate_204")
+        }
 
         // 1. NexRay Ping (через ядро Xray — единственный способ замерить реальный пинг VLESS/Reality/Hysteria2)
         if (proto == "xray_http") {
@@ -426,6 +455,7 @@ object NexRayStore {
             }
         }.getOrDefault("")
     }
+
     private fun measureXrayHttpDelay(ctx: Context, rawUrl: String, testUrl: String): Int {
         return runCatching {
             go.Seq.setContext(ctx.applicationContext)
@@ -461,7 +491,8 @@ object NexRayStore {
             if (delay > 0) delay else -1
         }.getOrDefault(-1)
     }
-        private fun extractHostPortFromUrl(url: String): Pair<String, Int>? {
+
+    private fun extractHostPortFromUrl(url: String): Pair<String, Int>? {
         return try {
             val withoutScheme = url.substringAfter("://")
             val withoutFragment = withoutScheme.substringBefore("#")
@@ -567,5 +598,3 @@ object NexRayStore {
         }
     }
 }
-
-            

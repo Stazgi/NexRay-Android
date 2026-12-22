@@ -261,7 +261,15 @@ object NexRayStore {
             readTimeout = 8000
         }
         val title = parseHeaderText(conn.getHeaderField("profile-title")).ifEmpty { url.host ?: "Подписка" }
-        val webPageUrl = parseHeaderText(conn.getHeaderField("profile-web-page-url"))
+        val webPageUrl = listOf(
+            "profile-web-page-url",
+            "web-page-url",
+            "channel-url",
+            "bot-url",
+            "homepage"
+        ).firstNotNullOfOrNull { h ->
+            parseHeaderText(conn.getHeaderField(h)).takeIf { it.isNotEmpty() }
+        }.orEmpty()
         val supportUrl = parseHeaderText(conn.getHeaderField("support-url"))
         val announce = parseHeaderText(conn.getHeaderField("announce"))
 

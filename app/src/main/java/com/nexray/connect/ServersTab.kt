@@ -2,6 +2,7 @@ package com.nexray.connect
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,9 +29,9 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.withStyle
 import org.json.JSONObject
 import java.net.URI
 
@@ -64,7 +65,6 @@ private fun detectProtocolName(rawUrl: String): String {
         else -> "VLESS"
     }
 }
-
 internal fun formatServerSubtitle(rawUrl: String): String {
     val trimmed = rawUrl.trim()
     if (trimmed.startsWith("{")) {
@@ -128,23 +128,23 @@ internal fun serverDisplayName(name: String): String {
         .replace(Regex("""\s{2,}"""), " ")
         .trim()
 }
-
 @Composable
 internal fun ServerFlagIcon(name: String) {
     val palette = LocalAppColors.current
+    val glassFill = if (palette.isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.04f)
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(38.dp)
+            .size(34.dp)
             .clip(CircleShape)
-            .background(palette.bg)
-            .border(1.dp, palette.stroke, CircleShape)
+            .background(glassFill)
+            .border(0.8.dp, palette.stroke, CircleShape)
     ) {
         val flag = serverCountryFlag(name)
         if (flag != null) {
-            Text(flag, fontSize = 18.sp)
+            Text(flag, fontSize = 16.sp)
         } else {
-            Icon(Icons.Default.Public, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.Public, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(16.dp))
         }
     }
 }
@@ -159,7 +159,7 @@ internal fun ServerProtocolMetadata(rawUrl: String) {
             val color = when {
                 part.equals("JSON", ignoreCase = true) -> Color(0xFFEAB308)
                 part.equals("REALITY", ignoreCase = true) || part.equals("TLS", ignoreCase = true) -> Color(0xFF2DD4BF)
-                index == 0 -> Color(0xFF4F8EF7)
+                index == 0 -> palette.accent
                 else -> palette.textSecondary
             }
             withStyle(SpanStyle(color = color)) { append(part) }
@@ -187,6 +187,7 @@ fun ServersTabScreen(
     val ctx = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val palette = LocalAppColors.current
+    val rowGlass = if (palette.isDark) Color.White.copy(alpha = 0.045f) else Color.Black.copy(alpha = 0.035f)
     var search by remember { mutableStateOf("") }
     var selectedProto by remember { mutableStateOf("Все") }
     var copiedUrl by remember { mutableStateOf("") }
@@ -208,49 +209,48 @@ fun ServersTabScreen(
             else -> matches
         }
     }
-
-    Column(
+        Column(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)
     ) {
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Серверы", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+                Text("Серверы", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = palette.textPrimary)
                 Text(
                     "${servers.size} ${if (servers.size == 1) "сервер" else if (servers.size in 2..4) "сервера" else "серверов"} • ${subs.size} провайдер",
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     color = palette.textSecondary
                 )
             }
             Surface(
                 color = palette.surface,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.border(1.dp, palette.stroke, RoundedCornerShape(14.dp))
+                shape = CircleShape,
+                border = BorderStroke(0.8.dp, palette.stroke)
             ) {
-                Row {
-                    IconButton(onClick = onSortByPing, modifier = Modifier.size(38.dp)) {
-                        Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Сортировать", tint = accent, modifier = Modifier.size(19.dp))
+                Row(modifier = Modifier.padding(horizontal = 4.dp)) {
+                    IconButton(onClick = onSortByPing, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Сортировать", tint = accent, modifier = Modifier.size(18.dp))
                     }
-                    IconButton(onClick = onPingAll, modifier = Modifier.size(38.dp)) {
-                        Icon(Icons.Default.Speed, contentDescription = "Пинг всех", tint = accent, modifier = Modifier.size(19.dp))
+                    IconButton(onClick = onPingAll, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Default.Speed, contentDescription = "Пинг всех", tint = accent, modifier = Modifier.size(18.dp))
                     }
-                    IconButton(onClick = onShowAddDialog, modifier = Modifier.size(38.dp)) {
-                        Icon(Icons.Default.Add, contentDescription = "Добавить", tint = accent, modifier = Modifier.size(20.dp))
+                    IconButton(onClick = onShowAddDialog, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Default.Add, contentDescription = "Добавить", tint = accent, modifier = Modifier.size(19.dp))
                     }
                 }
             }
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = search,
             onValueChange = { search = it },
-            placeholder = { Text("Поиск серверов...", fontSize = 14.sp, color = palette.textSecondary) },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(20.dp)) },
+            placeholder = { Text("Поиск серверов...", fontSize = 13.5.sp, color = palette.textSecondary) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(18.dp)) },
             trailingIcon = {
                 if (search.isNotEmpty()) {
-                    IconButton(onClick = { search = "" }) {
-                        Icon(Icons.Default.Close, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(18.dp))
+                    IconButton(onClick = { search = "" }, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(16.dp))
                     }
                 }
             },
@@ -263,73 +263,68 @@ fun ServersTabScreen(
                 unfocusedTextColor = palette.textPrimary
             ),
             singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             shape = RoundedCornerShape(16.dp)
         )
 
         if (availableProtos.size > 1) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 availableProtos.forEach { proto ->
                     val active = selectedProto == proto
                     Surface(
                         onClick = { selectedProto = proto },
                         color = if (active) accent else palette.surface,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.border(
-                            width = 1.dp,
-                            color = if (active) accent else palette.stroke,
-                            shape = RoundedCornerShape(12.dp)
-                        )
+                        shape = CircleShape,
+                        border = BorderStroke(0.8.dp, if (active) accent else palette.stroke)
                     ) {
                         Text(
                             text = proto,
-                            color = if (active) palette.bg else palette.textPrimary,
-                            fontSize = 13.sp,
+                            color = if (active) Color.White else palette.textPrimary,
+                            fontSize = 12.5.sp,
                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp)
                         )
                     }
                 }
             }
         }
 
-        Spacer(Modifier.height(10.dp))
-                val standaloneServers = remember(filtered, subs) {
+        Spacer(Modifier.height(8.dp))
+        val standaloneServers = remember(filtered, subs) {
             val subUrls = subs.map { it.url.trimEnd('/') }.toSet()
             filtered.filterNot { it.isFromSub && it.subUrl.trimEnd('/') in subUrls }
         }
-
-        LazyColumn(
+                LazyColumn(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(
-                bottom = 110.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                bottom = 115.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             )
         ) {
             subs.forEach { subInfo ->
                 val subServers = filtered.filter { it.isFromSub && it.subUrl.trimEnd('/') == subInfo.url.trimEnd('/') }
                 item(key = subInfo.url) {
                     var expanded by remember { mutableStateOf(true) }
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = palette.surface),
-                        shape = RoundedCornerShape(20.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, palette.stroke, RoundedCornerShape(20.dp))
+                    Surface(
+                        color = palette.surface,
+                        shape = RoundedCornerShape(22.dp),
+                        border = BorderStroke(0.8.dp, palette.stroke),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
                                     .clickable { expanded = !expanded },
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -337,37 +332,37 @@ fun ServersTabScreen(
                                     imageVector = if (expanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight,
                                     contentDescription = null,
                                     tint = palette.textSecondary,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(19.dp)
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
                                     text = subInfo.title.ifEmpty { "Активная подписка" },
                                     color = palette.textPrimary,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontSize = 15.sp,
+                                    fontSize = 14.5.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
-                                IconButton(onClick = { onRefreshSub(subInfo) }, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.Default.Refresh, contentDescription = "Обновить", tint = accent, modifier = Modifier.size(18.dp))
+                                IconButton(onClick = { onRefreshSub(subInfo) }, modifier = Modifier.size(30.dp)) {
+                                    Icon(Icons.Default.Refresh, contentDescription = "Обновить", tint = accent, modifier = Modifier.size(17.dp))
                                 }
                                 IconButton(
                                     onClick = {
                                         clipboard.setText(AnnotatedString(subInfo.url))
                                         copiedUrl = subInfo.url
                                     },
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(30.dp)
                                 ) {
                                     Icon(
                                         if (copiedUrl == subInfo.url) Icons.Default.Check else Icons.Default.ContentCopy,
                                         contentDescription = "Копировать",
                                         tint = accent,
-                                        modifier = Modifier.size(17.dp)
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
-                                IconButton(onClick = { onDeleteSub(subInfo) }, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.Default.DeleteOutline, contentDescription = "Удалить", tint = Color(0xFFEF5350), modifier = Modifier.size(18.dp))
+                                IconButton(onClick = { onDeleteSub(subInfo) }, modifier = Modifier.size(30.dp)) {
+                                    Icon(Icons.Default.DeleteOutline, contentDescription = "Удалить", tint = Color(0xFFEF5350), modifier = Modifier.size(17.dp))
                                 }
                             }
                                                         if (expanded) {
@@ -378,84 +373,86 @@ fun ServersTabScreen(
                                             val diff = (subInfo.expireSec - System.currentTimeMillis() / 1000L) / 86400L
                                             if (diff > 0) "Осталось $diff дн." else "Срок истёк"
                                         } else "Безлимит"
-                                        Text(daysLeft, color = palette.textSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                        Text(daysLeft, color = palette.textSecondary, fontSize = 11.5.sp, modifier = Modifier.weight(1f))
                                         Text(
                                             "${NexRayStore.formatBytes(subInfo.usedBytes)} / ${NexRayStore.formatBytes(subInfo.totalBytes)}",
                                             color = palette.textSecondary,
-                                            fontSize = 12.sp
+                                            fontSize = 11.5.sp
                                         )
                                     }
                                     LinearProgressIndicator(
                                         progress = { progress },
                                         color = accent,
                                         trackColor = palette.stroke,
-                                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(6.dp))
+                                        modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape)
                                     )
                                 }
 
                                 if (subInfo.announce.isNotEmpty()) {
-                                    Text(subInfo.announce, color = palette.textSecondary, fontSize = 12.sp)
+                                    Text(subInfo.announce, color = palette.textSecondary, fontSize = 11.5.sp, lineHeight = 15.sp)
                                 }
 
                                 if (subInfo.supportUrl.isNotEmpty()) {
-                                    FilledTonalButton(
+                                    Surface(
                                         onClick = {
                                             runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(subInfo.supportUrl))) }
                                         },
-                                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = palette.bg),
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier.height(32.dp)
+                                        color = rowGlass,
+                                        shape = CircleShape,
+                                        border = BorderStroke(0.8.dp, palette.stroke)
                                     ) {
-                                        Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Поддержка", color = palette.textPrimary, fontSize = 12.sp)
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        ) {
+                                            Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, tint = accent, modifier = Modifier.size(14.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text("Поддержка", color = palette.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                        }
                                     }
                                 }
 
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     subServers.forEach { srv ->
                                         val isSel = srv.id == selectedId
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .background(
-                                                    if (isSel) accent.copy(alpha = if (palette.isDark) 0.16f else 0.08f)
-                                                    else palette.bg.copy(alpha = 0.6f)
-                                                )
-                                                .border(
-                                                    width = 1.dp,
-                                                    color = if (isSel) accent.copy(alpha = 0.6f) else palette.stroke,
-                                                    shape = RoundedCornerShape(14.dp)
-                                                )
-                                                .clickable { onSelect(srv) }
-                                                .padding(horizontal = 12.dp, vertical = 11.dp),
-                                            verticalAlignment = Alignment.CenterVertically
+                                        Surface(
+                                            onClick = { onSelect(srv) },
+                                            color = if (isSel) accent.copy(alpha = if (palette.isDark) 0.16f else 0.10f) else rowGlass,
+                                            shape = RoundedCornerShape(16.dp),
+                                            border = BorderStroke(
+                                                width = if (isSel) 1.1.dp else 0.8.dp,
+                                                color = if (isSel) accent.copy(alpha = 0.65f) else palette.stroke
+                                            ),
+                                            modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            ServerFlagIcon(srv.name)
-                                            Spacer(Modifier.width(10.dp))
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = serverDisplayName(srv.name),
-                                                    color = palette.textPrimary,
-                                                    fontSize = 14.sp,
-                                                    fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                Spacer(Modifier.height(2.dp))
-                                                ServerProtocolMetadata(srv.rawUrl)
-                                            }
-                                            srv.pingMs?.let { ms ->
-                                                if (ms > 0) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                ServerFlagIcon(srv.name)
+                                                Spacer(Modifier.width(10.dp))
+                                                Column(modifier = Modifier.weight(1f)) {
                                                     Text(
-                                                        text = "$ms ms",
-                                                        color = if (ms < 150) Color(0xFF10B981) else Color(0xFFF59E0B),
-                                                        fontSize = 12.sp,
-                                                        fontWeight = FontWeight.Medium,
-                                                        modifier = Modifier.padding(start = 8.dp)
+                                                        text = serverDisplayName(srv.name),
+                                                        color = palette.textPrimary,
+                                                        fontSize = 13.5.sp,
+                                                        fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
                                                     )
+                                                    Spacer(Modifier.height(1.dp))
+                                                    ServerProtocolMetadata(srv.rawUrl)
+                                                }
+                                                srv.pingMs?.let { ms ->
+                                                    if (ms > 0) {
+                                                        Text(
+                                                            text = "$ms ms",
+                                                            color = if (ms < 150) Color(0xFF10B981) else Color(0xFFF59E0B),
+                                                            fontSize = 11.5.sp,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            modifier = Modifier.padding(start = 8.dp)
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -468,69 +465,67 @@ fun ServersTabScreen(
             }
                         if (standaloneServers.isNotEmpty()) {
                 item(key = "standalone_group") {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = palette.surface),
-                        shape = RoundedCornerShape(20.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, palette.stroke, RoundedCornerShape(20.dp))
+                    Surface(
+                        color = palette.surface,
+                        shape = RoundedCornerShape(22.dp),
+                        border = BorderStroke(0.8.dp, palette.stroke),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
                                 text = "Мои серверы",
                                 color = palette.textPrimary,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 15.sp
+                                fontSize = 14.5.sp,
+                                modifier = Modifier.padding(bottom = 2.dp)
                             )
                             standaloneServers.forEach { srv ->
                                 val isSel = srv.id == selectedId
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(
-                                            if (isSel) accent.copy(alpha = if (palette.isDark) 0.16f else 0.08f)
-                                            else palette.bg.copy(alpha = 0.6f)
-                                        )
-                                        .border(
-                                            width = 1.dp,
-                                            color = if (isSel) accent.copy(alpha = 0.6f) else palette.stroke,
-                                            shape = RoundedCornerShape(14.dp)
-                                        )
-                                        .clickable { onSelect(srv) }
-                                        .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                Surface(
+                                    onClick = { onSelect(srv) },
+                                    color = if (isSel) accent.copy(alpha = if (palette.isDark) 0.16f else 0.10f) else rowGlass,
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = BorderStroke(
+                                        width = if (isSel) 1.1.dp else 0.8.dp,
+                                        color = if (isSel) accent.copy(alpha = 0.65f) else palette.stroke
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    ServerFlagIcon(srv.name)
-                                    Spacer(Modifier.width(10.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = serverDisplayName(srv.name),
-                                            color = palette.textPrimary,
-                                            fontSize = 14.sp,
-                                            fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Spacer(Modifier.height(2.dp))
-                                        ServerProtocolMetadata(srv.rawUrl)
-                                    }
-                                    srv.pingMs?.let { ms ->
-                                        if (ms > 0) {
+                                    Row(
+                                        modifier = Modifier.padding(start = 11.dp, end = 6.dp, top = 7.dp, bottom = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        ServerFlagIcon(srv.name)
+                                        Spacer(Modifier.width(10.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = "$ms ms",
-                                                color = if (ms < 150) Color(0xFF10B981) else Color(0xFFF59E0B),
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                modifier = Modifier.padding(horizontal = 6.dp)
+                                                text = serverDisplayName(srv.name),
+                                                color = palette.textPrimary,
+                                                fontSize = 13.5.sp,
+                                                fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
+                                            Spacer(Modifier.height(1.dp))
+                                            ServerProtocolMetadata(srv.rawUrl)
                                         }
-                                    }
-                                    IconButton(onClick = { onDeleteServer(srv) }, modifier = Modifier.size(30.dp)) {
-                                        Icon(Icons.Default.Close, contentDescription = "Удалить", tint = palette.textSecondary, modifier = Modifier.size(16.dp))
+                                        srv.pingMs?.let { ms ->
+                                            if (ms > 0) {
+                                                Text(
+                                                    text = "$ms ms",
+                                                    color = if (ms < 150) Color(0xFF10B981) else Color(0xFFF59E0B),
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    modifier = Modifier.padding(horizontal = 6.dp)
+                                                )
+                                            }
+                                        }
+                                        IconButton(onClick = { onDeleteServer(srv) }, modifier = Modifier.size(28.dp)) {
+                                            Icon(Icons.Default.Close, contentDescription = "Удалить", tint = palette.textSecondary, modifier = Modifier.size(15.dp))
+                                        }
                                     }
                                 }
                             }
@@ -538,32 +533,33 @@ fun ServersTabScreen(
                     }
                 }
             }
-                        if (filtered.isEmpty()) {
+
+            if (filtered.isEmpty()) {
                 item(key = "empty_state") {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("Серверы не найдены", color = palette.textSecondary, fontSize = 14.sp)
+                        Text("Серверы не найдены", color = palette.textSecondary, fontSize = 13.5.sp)
                     }
                 }
             }
 
             item(key = "bottom_actions") {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp)
                 ) {
                     Button(
                         onClick = onShowAddDialog,
                         colors = ButtonDefaults.buttonColors(containerColor = accent.copy(alpha = if (palette.isDark) 0.22f else 0.12f)),
                         shape = RoundedCornerShape(16.dp),
                         elevation = ButtonDefaults.buttonElevation(0.dp),
-                        modifier = Modifier.weight(1f).height(48.dp)
+                        modifier = Modifier.weight(1f).height(46.dp)
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Добавить", color = accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Добавить", color = accent, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                     }
                     Button(
                         onClick = onPasteClipboard,
@@ -572,23 +568,22 @@ fun ServersTabScreen(
                         elevation = ButtonDefaults.buttonElevation(0.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
-                            .border(1.dp, palette.stroke, RoundedCornerShape(16.dp))
+                            .height(46.dp)
+                            .border(0.8.dp, palette.stroke, RoundedCornerShape(16.dp))
                     ) {
-                        Icon(Icons.Default.ContentPaste, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(17.dp))
+                        Icon(Icons.Default.ContentPaste, contentDescription = null, tint = palette.textPrimary, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Вставить", color = palette.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text("Вставить", color = palette.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
                     }
                     Surface(
                         onClick = onScanQr,
                         color = palette.surface,
                         shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .size(48.dp)
-                            .border(1.dp, palette.stroke, RoundedCornerShape(16.dp))
+                        border = BorderStroke(0.8.dp, palette.stroke),
+                        modifier = Modifier.size(46.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.QrCodeScanner, contentDescription = "QR-код", tint = palette.textSecondary, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Default.QrCodeScanner, contentDescription = "QR-код", tint = palette.textSecondary, modifier = Modifier.size(19.dp))
                         }
                     }
                 }

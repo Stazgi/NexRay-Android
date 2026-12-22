@@ -167,6 +167,7 @@ fun NexRayMainApp(
     var isLoading by remember { mutableStateOf(false) }
     var pendingSubscriptionImports by remember { mutableStateOf(emptyList<String>()) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var settingsSubTarget by remember { mutableStateOf<SubInfo?>(null) }
     var dialogInput by remember { mutableStateOf("") }
 
     var bypassRu by remember { mutableStateOf(NexRayStore.getBool(ctx, "bypass_ru", true)) }
@@ -494,7 +495,10 @@ fun NexRayMainApp(
                                 if (servers.none { it.id == selected?.id }) selected = servers.firstOrNull()
                                 NexRayStore.saveServers(ctx, servers)
                             },
-                            onOpenSettings = { currentTab = 2 },
+                            onOpenSettings = {
+                                val target = subs.find { it.url == selected?.subUrl } ?: subs.firstOrNull()
+                                if (target != null) settingsSubTarget = target else currentTab = 2
+                            },
                             onPingAll = { pingAll() },
                             onTogglePower = {
                                 performHapticFeedback()
@@ -759,6 +763,18 @@ fun NexRayMainApp(
                         }
                     }
                 }
+            settingsSubTarget?.let { targetSub ->
+                SubscriptionSettingsSheet(
+                    sub = targetSub,
+                    accent = accent,
+                    onDismiss = { settingsSubTarget = null },
+                    onSave = { updatedSub ->
+                        subs = subs.map { if (it.url == updatedSub.url) updatedSub else it }
+                        NexRayStore.saveSubs(ctx, subs)
+                        settingsSubTarget = null
+                    }
+                )
+            }
             }
         }
     }
@@ -1525,3 +1541,722 @@ fun PingBadge(ms: Int?, modifier: Modifier = Modifier) {
         }
     }
 }
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SubscriptionSettingsSheet(
+    sub: SubInfo,
+    accent: Color,
+    onDismiss: () -> Unit,
+    onSave: (updatedSub: SubInfo) -> Unit
+) {
+    val ctx = LocalContext.current
+    val palette = LocalAppColors.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val subKeyPrefix = remember(sub.url) { "sub_${sub.url.hashCode()}_" }
+
+    var title by remember(sub) { mutableStateOf(sub.title) }
+    var showOnHome by remember(sub) {
+        mutableStateOf(NexRayStore.getBool(ctx, "${subKeyPrefix}show_on_home", true))
+    }
+    var alwaysExpanded by remember(sub) {
+        mutableStateOf(NexRayStore.getBool(ctx, "${subKeyPrefix}always_expanded", false))
+    }
+    var useCustomInterval by remember(sub) {
+        mutableStateOf(NexRayStore.getBool(ctx, "${subKeyPrefix}custom_interval_enabled", false))
+    }
+    var customIntervalMinutes by remember(sub) {
+        mutableStateOf(NexRayStore.getStr(ctx, "${subKeyPrefix}custom_interval_min", "60"))
+    }
+    var pingDisplayMode by remember(sub) {
+        mutableStateOf(NexRayStore.getStr(ctx, "ping_display", "ms"))
+    }
+    var pingProtocol by remember(sub) {
+        mutableStateOf(NexRayStore.getStr(ctx, "${subKeyPrefix}ping_protocol", "TCP Connect"))
+    }
+    var pingUrl by remember(sub) {
+        mutableStateOf(
+            NexRayStore.getStr(
+                ctx,
+                "${subKeyPrefix}ping_url",
+                "https://www.gstatic.com/generate_204"
+            )
+        )
+    }
+    var serverSortMode by remember(sub) {
+        mutableStateOf(NexRayStore.getStr(ctx, "${subKeyPrefix}server_sort", "По умолчанию"))
+    }
+    var connectionStyle by remember(sub) {
+        mutableStateOf(NexRayStore.getStr(ctx, "${subKeyPrefix}connection_style", "Классический"))
+    }
+    var tunnelDns by remember(sub) {
+        mutableStateOf(NexRayStore.getStr(ctx, "${subKeyPrefix}tunnel_dns", ""))
+    }
+
+    val intervalOptions = listOf(
+        "30" to "30 мин",
+        "60" to "1 час",
+        "120" to "2 часа",
+        "360" to "6 часов",
+        "720" to "12 часов",
+        "1440" to "24 часа"
+    )
+    val pingDisplayOptions = listOf(
+        "ms" to "Время (мс)",
+        "bars" to "Индикатор",
+        "both" to "Оба",
+        "dot" to "Точки"
+    )
+    val pingProtocolOptions = listOf("TCP Connect", "HTTP GET", "HTTP HEAD")
+    val serverSortOptions = listOf("По умолчанию", "По пингу", "По имени")
+    val connectionStyleOptions = listOf("Классический", "Компактный")
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = palette.bg,
+        scrimColor = Color.Black.copy(alpha = 0.72f),
+        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+        dragHandle = null
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.92f)
+                .navigationBarsPadding()
+        ) {
+            // 1. Шапка
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Настройки",
+                        color = palette.textSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = title.ifBlank { "Подписка" },
+                        color = palette.textPrimary,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(palette.surface)
+                        .border(1.dp, palette.stroke, CircleShape)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Закрыть",
+                        tint = palette.textSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+
+            HorizontalDivider(color = palette.stroke, thickness = 1.dp)
+
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // 2. Секция «Название»
+                item {
+                    SubSettingsSectionHeader(
+                        icon = Icons.Default.Edit,
+                        title = "Название",
+                        palette = palette
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        singleLine = true,
+                        placeholder = { Text("Название подписки", color = palette.textSecondary) },
+                        shape = RoundedCornerShape(16.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = palette.surface,
+                            unfocusedContainerColor = palette.surface,
+                            focusedBorderColor = accent,
+                            unfocusedBorderColor = palette.stroke,
+                            focusedTextColor = palette.textPrimary,
+                            unfocusedTextColor = palette.textPrimary
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                // 3. Секция «Видимость»
+                item {
+                    SubSettingsSectionHeader(
+                        icon = Icons.Default.Visibility,
+                        title = "Видимость",
+                        palette = palette
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Surface(
+                        color = palette.surface,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, palette.stroke, RoundedCornerShape(18.dp))
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { showOnHome = !showOnHome }
+                                    .padding(vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                    Text(
+                                        text = "Показывать на главной",
+                                        color = palette.textPrimary,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = "Когда выключено, подписка остаётся в списке серверов, но скрывается с главного экрана",
+                                        color = palette.textSecondary,
+                                        fontSize = 11.5.sp,
+                                        lineHeight = 15.sp
+                                    )
+                                }
+                                Switch(
+                                    checked = showOnHome,
+                                    onCheckedChange = { showOnHome = it },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = Color.White,
+                                        checkedTrackColor = Color(0xFF3B82F6),
+                                        uncheckedThumbColor = palette.textSecondary,
+                                        uncheckedTrackColor = palette.bg,
+                                        uncheckedBorderColor = palette.stroke
+                                    )
+                                )
+                            }
+
+                            HorizontalDivider(color = palette.stroke, thickness = 0.8.dp)
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { alwaysExpanded = !alwaysExpanded }
+                                    .padding(vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                    Text(
+                                        text = "Не сворачивать",
+                                        color = palette.textPrimary,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = "Список серверов остаётся раскрытым на главной и во вкладке «Серверы»",
+                                        color = palette.textSecondary,
+                                        fontSize = 11.5.sp,
+                                        lineHeight = 15.sp
+                                    )
+                                }
+                                Switch(
+                                    checked = alwaysExpanded,
+                                    onCheckedChange = { alwaysExpanded = it },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = Color.White,
+                                        checkedTrackColor = Color(0xFF3B82F6),
+                                        uncheckedThumbColor = palette.textSecondary,
+                                        uncheckedTrackColor = palette.bg,
+                                        uncheckedBorderColor = palette.stroke
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 4. Секция «Ссылки» (если у подписки есть supportUrl)
+                if (sub.supportUrl.isNotBlank()) {
+                    item {
+                        SubSettingsSectionHeader(
+                            icon = Icons.Default.Link,
+                            title = "Ссылки",
+                            palette = palette
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Surface(
+                            onClick = {
+                                runCatching {
+                                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(sub.supportUrl)))
+                                }
+                            },
+                            color = palette.surface,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(1.dp, palette.stroke, RoundedCornerShape(16.dp))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.HelpOutline,
+                                    contentDescription = null,
+                                    tint = Color(0xFF3B82F6),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text = "Поддержка",
+                                    color = palette.textPrimary,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Icon(
+                                    imageVector = Icons.Default.OpenInNew,
+                                    contentDescription = "Открыть ссылку",
+                                    tint = palette.textSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 5. Секция «Интервал обновления»
+                item {
+                    SubSettingsSectionHeader(
+                        icon = Icons.Default.Schedule,
+                        title = "Интервал обновления",
+                        palette = palette
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Surface(
+                        color = palette.surface,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, palette.stroke, RoundedCornerShape(18.dp))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { useCustomInterval = !useCustomInterval },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                    Text(
+                                        text = "Свой интервал",
+                                        color = palette.textPrimary,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        text = "Иначе используется общий",
+                                        color = palette.textSecondary,
+                                        fontSize = 11.5.sp
+                                    )
+                                }
+                                Switch(
+                                    checked = useCustomInterval,
+                                    onCheckedChange = { useCustomInterval = it },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = Color.White,
+                                        checkedTrackColor = Color(0xFF3B82F6),
+                                        uncheckedThumbColor = palette.textSecondary,
+                                        uncheckedTrackColor = palette.bg,
+                                        uncheckedBorderColor = palette.stroke
+                                    )
+                                )
+                            }
+
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                intervalOptions.chunked(3).forEach { rowItems ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        rowItems.forEach { (value, label) ->
+                                            val isSelected = customIntervalMinutes == value
+                                            val chipBg = if (isSelected && useCustomInterval) {
+                                                Color(0xFF3B82F6)
+                                            } else {
+                                                palette.bg
+                                            }
+                                            val chipText = if (isSelected && useCustomInterval) {
+                                                Color.White
+                                            } else {
+                                                palette.textPrimary.copy(alpha = if (useCustomInterval) 1f else 0.55f)
+                                            }
+                                            val chipBorder = if (isSelected && useCustomInterval) {
+                                                Color(0xFF3B82F6)
+                                            } else {
+                                                palette.stroke
+                                            }
+
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(38.dp)
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .background(chipBg)
+                                                    .border(1.dp, chipBorder, RoundedCornerShape(12.dp))
+                                                    .clickable {
+                                                        useCustomInterval = true
+                                                        customIntervalMinutes = value
+                                                    }
+                                            ) {
+                                                Text(
+                                                    text = label,
+                                                    color = chipText,
+                                                    fontSize = 12.5.sp,
+                                                    fontWeight = if (isSelected && useCustomInterval) FontWeight.SemiBold else FontWeight.Medium,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 6. Карточки с выпадающими меню
+                item {
+                    val selectedDisplayLabel = pingDisplayOptions.find { it.first == pingDisplayMode }?.second ?: "Время (мс)"
+                    SubSettingsDropdownCard(
+                        title = "Способ отображения",
+                        selectedLabel = selectedDisplayLabel,
+                        options = pingDisplayOptions.map { it.second },
+                        onSelect = { label ->
+                            pingDisplayMode = pingDisplayOptions.find { it.second == label }?.first ?: "ms"
+                        },
+                        palette = palette
+                    )
+                }
+
+                item {
+                    Surface(
+                        color = palette.surface,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, palette.stroke, RoundedCornerShape(18.dp))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            SubSettingsDropdownRow(
+                                title = "Протокол пинга",
+                                selectedLabel = pingProtocol,
+                                options = pingProtocolOptions,
+                                onSelect = { pingProtocol = it },
+                                palette = palette
+                            )
+                            HorizontalDivider(color = palette.stroke, thickness = 0.8.dp)
+                            Text(
+                                text = "Протокол пинга URL",
+                                color = palette.textSecondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            OutlinedTextField(
+                                value = pingUrl,
+                                onValueChange = { pingUrl = it },
+                                singleLine = true,
+                                placeholder = {
+                                    Text(
+                                        "https://www.gstatic.com/generate_204",
+                                        color = palette.textSecondary,
+                                        fontSize = 13.sp
+                                    )
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = palette.bg,
+                                    unfocusedContainerColor = palette.bg,
+                                    focusedBorderColor = accent,
+                                    unfocusedBorderColor = palette.stroke,
+                                    focusedTextColor = palette.textPrimary,
+                                    unfocusedTextColor = palette.textPrimary
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    SubSettingsDropdownCard(
+                        title = "Список серверов",
+                        selectedLabel = serverSortMode,
+                        options = serverSortOptions,
+                        onSelect = { serverSortMode = it },
+                        palette = palette
+                    )
+                }
+
+                item {
+                    SubSettingsDropdownCard(
+                        title = "Стиль подключения",
+                        selectedLabel = connectionStyle,
+                        options = connectionStyleOptions,
+                        onSelect = { connectionStyle = it },
+                        palette = palette
+                    )
+                }
+
+                // 7. Секция «DNS туннеля»
+                item {
+                    SubSettingsSectionHeader(
+                        icon = Icons.Default.Dns,
+                        title = "DNS туннеля",
+                        palette = palette
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Surface(
+                        color = palette.surface,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, palette.stroke, RoundedCornerShape(18.dp))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = tunnelDns,
+                                onValueChange = { tunnelDns = it },
+                                singleLine = true,
+                                placeholder = { Text("1.1.1.1 или https://dns.google/dns-query", color = palette.textSecondary, fontSize = 13.sp) },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = palette.bg,
+                                    unfocusedContainerColor = palette.bg,
+                                    focusedBorderColor = accent,
+                                    unfocusedBorderColor = palette.stroke,
+                                    focusedTextColor = palette.textPrimary,
+                                    unfocusedTextColor = palette.textPrimary
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text(
+                                text = "Оставьте пустым, чтобы использовать глобальную настройку. Адреса или DoH-URL",
+                                color = palette.textSecondary,
+                                fontSize = 11.5.sp,
+                                lineHeight = 15.sp
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 8. Кнопка сохранения
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(palette.bg)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                Button(
+                    onClick = {
+                        NexRayStore.setBool(ctx, "${subKeyPrefix}show_on_home", showOnHome)
+                        NexRayStore.setBool(ctx, "${subKeyPrefix}always_expanded", alwaysExpanded)
+                        NexRayStore.setBool(ctx, "${subKeyPrefix}custom_interval_enabled", useCustomInterval)
+                        NexRayStore.setStr(ctx, "${subKeyPrefix}custom_interval_min", customIntervalMinutes)
+                        NexRayStore.setStr(ctx, "ping_display", pingDisplayMode)
+                        NexRayStore.setStr(ctx, "${subKeyPrefix}ping_protocol", pingProtocol)
+                        NexRayStore.setStr(
+                            ctx,
+                            "${subKeyPrefix}ping_url",
+                            pingUrl.ifBlank { "https://www.gstatic.com/generate_204" }
+                        )
+                        NexRayStore.setStr(ctx, "${subKeyPrefix}server_sort", serverSortMode)
+                        NexRayStore.setStr(ctx, "${subKeyPrefix}connection_style", connectionStyle)
+                        NexRayStore.setStr(ctx, "${subKeyPrefix}tunnel_dns", tunnelDns.trim())
+
+                        val updated = sub.copy(title = title.trim().ifEmpty { sub.title })
+                        onSave(updated)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF3B82F6),
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Сохранить",
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubSettingsSectionHeader(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    palette: AppPalette
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.padding(horizontal = 4.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = palette.textSecondary,
+            modifier = Modifier.size(15.dp)
+        )
+        Text(
+            text = title,
+            color = palette.textSecondary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+private fun SubSettingsDropdownCard(
+    title: String,
+    selectedLabel: String,
+    options: List<String>,
+    onSelect: (String) -> Unit,
+    palette: AppPalette
+) {
+    Surface(
+        color = palette.surface,
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, palette.stroke, RoundedCornerShape(18.dp))
+    ) {
+        Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            SubSettingsDropdownRow(
+                title = title,
+                selectedLabel = selectedLabel,
+                options = options,
+                onSelect = onSelect,
+                palette = palette
+            )
+        }
+    }
+}
+
+@Composable
+private fun SubSettingsDropdownRow(
+    title: String,
+    selectedLabel: String,
+    options: List<String>,
+    onSelect: (String) -> Unit,
+    palette: AppPalette
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { expanded = true }
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            color = palette.textPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f)
+        )
+        Box {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(palette.bg)
+                    .border(1.dp, palette.stroke, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = selectedLabel,
+                    color = palette.textPrimary,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Spacer(Modifier.width(4.dp))
+                Icon(
+                    imageVector = Icons.Default.ArrowDropDown,
+                    contentDescription = null,
+                    tint = palette.textSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+                containerColor = palette.surface
+            ) {
+                options.forEach { option ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = option,
+                                color = if (option == selectedLabel) Color(0xFF3B82F6) else palette.textPrimary,
+                                fontWeight = if (option == selectedLabel) FontWeight.SemiBold else FontWeight.Normal,
+                                fontSize = 14.sp
+                            )
+                        },
+                        onClick = {
+                            expanded = false
+                            onSelect(option)
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+

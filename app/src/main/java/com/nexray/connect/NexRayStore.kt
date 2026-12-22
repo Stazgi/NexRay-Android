@@ -355,9 +355,9 @@ object NexRayStore {
         val timeoutMs = (getInt(ctx, "ping_timeout", 3).coerceIn(1, 15)) * 1000
         val testUrl = getStr(ctx, "ping_url", "https://gstatic.com")
 
+        // 1. NexRay Ping (через ядро Xray — единственный способ замерить реальный пинг VLESS/Reality/Hysteria2)
         if (proto == "xray_http") {
-            val xrayMs = measureXrayHttpDelay(ctx, rawUrl, testUrl)
-            if (xrayMs > 0) return xrayMs
+            return measureXrayHttpDelay(ctx, rawUrl, testUrl)
         }
 
         return try {
@@ -368,17 +368,21 @@ object NexRayStore {
                 extractHostPortFromUrl(trimmed) ?: return -1
             }
 
+            // 2. Прямой HTTP GET / HTTP HEAD до узла
             if (proto == "http_get" || proto == "http_head") {
+                val sniHost = extractSniFromRaw(trimmed).ifEmpty { host }
                 val scheme = if (port == 80) "http" else "https"
                 val targetUrl = URL("$scheme://$host:$port/")
                 val start = System.currentTimeMillis()
                 val conn = (targetUrl.openConnection() as HttpURLConnection).apply {
                     requestMethod = if (proto == "http_head") "HEAD" else "GET"
+                    setRequestProperty("Host", sniHost)
+                    setRequestProperty("User-Agent", "Mozilla/5.0")
                     connectTimeout = timeoutMs
                     readTimeout = timeoutMs
                     instanceFollowRedirects = false
                 }
-                val code = conn.responseCode
+                val code = runCatching { conn.responseCode }.getOrDefault(-1)
                 conn.disconnect()
                 return if (code > 0) maxOf(1, (System.currentTimeMillis() - start).toInt()) else -1
             }
@@ -388,12 +392,14 @@ object NexRayStore {
                 ?: addresses.firstOrNull()
                 ?: return -1
 
+            // 3. ICMP Ping
             if (proto == "icmp") {
                 val start = System.currentTimeMillis()
                 val ok = targetAddress.isReachable(timeoutMs)
                 return if (ok) maxOf(1, (System.currentTimeMillis() - start).toInt()) else -1
             }
 
+            // 4. TCP Connect
             val start = System.currentTimeMillis()
             Socket().use { socket ->
                 socket.connect(InetSocketAddress(targetAddress, port), timeoutMs)
@@ -404,6 +410,41 @@ object NexRayStore {
         }
     }
 
+    private fun extractSniFromRaw(rawUrl: String): String {
+        return runCatching {
+            if (rawUrl.startsWith("{")) {
+                val out = JSONObject(rawUrl).optJSONArray("outbounds")?.optJSONObject(0)
+                val stream = out?.optJSONObject("streamSettings")
+                stream?.optJSONObject("realitySettings")?.optString("serverName", "")
+                    ?.ifEmpty { stream.optJSONObject("tlsSettings")?.optString("serverName", "") }
+                    .orEmpty()
+            } else {
+                val q = rawUrl.substringAfter("?", "").substringBefore("#")
+                q.split("&").firstOrNull { it.startsWith("sni=") }?.substringAfter("=")?.let {
+                    URLDecoder.decode(it, "UTF-8")
+                }.orEmpty()
+            }
+        }.getOrDefault("")
+    }
+
+    private fun measureXrayHttpDelay(ctx: Context, rawUrl: String, testUrl: String): Int {
+        return runCatching {
+            go.Seq.setContext(ctx.applicationContext)
+            libv2ray.Libv2ray.initCoreEnv(ctx.filesDir.absolutePath, "")
+            val trimmed = rawUrl.trim()
+            val configJson = if (trimmed.startsWith("{")) {
+                val root = JSONObject(trimmed)
+                root.remove("remarks")
+                root.remove("inbounds")
+                root.toString()
+            } else {
+                NexRayVpnService.buildSingleOutboundJson(trimmed) ?: return -1
+            }
+            val delay = libv2ray.Libv2ray.measureOutboundDelay(configJson, testUrl).toInt()
+            if (delay > 0) delay else -1
+        }.getOrDefault(-1)
+    }
+    
     private fun measureXrayHttpDelay(ctx: Context, rawUrl: String, testUrl: String): Int {
         return runCatching {
             go.Seq.setContext(ctx.applicationContext)

@@ -2236,8 +2236,7 @@ private fun SubSettingsDropdownRow(
             }
             DropdownMenu(
                 expanded = expanded,
-                onDismissRequest = { expanded = false },
-                containerColor = palette.surface
+                onDismissRequest = { expanded = false }
             ) {
                 options.forEach { option ->
                     DropdownMenuItem(

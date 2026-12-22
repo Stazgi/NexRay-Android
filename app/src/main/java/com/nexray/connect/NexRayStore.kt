@@ -353,7 +353,7 @@ object NexRayStore {
         fun measurePing(ctx: Context, rawUrl: String): Int {
         val proto = getStr(ctx, "ping_protocol", "xray_http")
         val timeoutMs = (getInt(ctx, "ping_timeout", 3).coerceIn(1, 15)) * 1000
-        val testUrl = getStr(ctx, "ping_url", "https://gstatic.com")
+        val testUrl = getStr(ctx, "ping_url", "https://www.gstatic.com/generate_204")
 
         // 1. NexRay Ping (через ядро Xray — единственный способ замерить реальный пинг VLESS/Reality/Hysteria2)
         if (proto == "xray_http") {

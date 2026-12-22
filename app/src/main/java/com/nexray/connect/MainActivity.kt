@@ -1326,7 +1326,6 @@ fun HomeTabScreen(
             }
         }
     }
-}
 
 @Composable
 fun PingBadge(ms: Int?, modifier: Modifier = Modifier) {

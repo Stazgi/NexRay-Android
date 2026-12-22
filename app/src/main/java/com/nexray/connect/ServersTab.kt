@@ -180,6 +180,7 @@ fun ServersTabScreen(
     onDeleteServer: (ServerItem) -> Unit,
     onRefreshSub: (SubInfo) -> Unit,
     onDeleteSub: (SubInfo) -> Unit,
+    onOpenSubSettings: (SubInfo) -> Unit = {},
     onPingAll: () -> Unit,
     onSortByPing: () -> Unit,
     onShowAddDialog: () -> Unit,
@@ -375,6 +376,9 @@ fun ServersTabScreen(
                                         tint = accent,
                                         modifier = Modifier.size(16.dp)
                                     )
+                                }
+                                IconButton(onClick = { onOpenSubSettings(subInfo) }, modifier = Modifier.size(30.dp)) {
+                                    Icon(Icons.Default.Settings, contentDescription = "Настройки подписки", tint = palette.textSecondary, modifier = Modifier.size(16.dp))
                                 }
                                 IconButton(onClick = { onDeleteSub(subInfo) }, modifier = Modifier.size(30.dp)) {
                                     Icon(Icons.Default.DeleteOutline, contentDescription = "Удалить", tint = Color(0xFFEF5350), modifier = Modifier.size(17.dp))

@@ -350,8 +350,7 @@ object NexRayStore {
         val serialized = rules.joinToString("\n") { "${it.first}|${it.second}" }
         setStr(ctx, "custom_domain_rules", serialized)
     }
-
-    fun measurePing(ctx: Context, rawUrl: String): Int {
+        fun measurePing(ctx: Context, rawUrl: String): Int {
         val proto = getStr(ctx, "ping_protocol", "xray_http")
         val timeoutMs = (getInt(ctx, "ping_timeout", 3).coerceIn(1, 15)) * 1000
         val testUrl = getStr(ctx, "ping_url", "https://gstatic.com")
@@ -367,6 +366,21 @@ object NexRayStore {
                 extractHostPortFromJson(trimmed) ?: return -1
             } else {
                 extractHostPortFromUrl(trimmed) ?: return -1
+            }
+
+            if (proto == "http_get" || proto == "http_head") {
+                val scheme = if (port == 80) "http" else "https"
+                val targetUrl = URL("$scheme://$host:$port/")
+                val start = System.currentTimeMillis()
+                val conn = (targetUrl.openConnection() as HttpURLConnection).apply {
+                    requestMethod = if (proto == "http_head") "HEAD" else "GET"
+                    connectTimeout = timeoutMs
+                    readTimeout = timeoutMs
+                    instanceFollowRedirects = false
+                }
+                val code = conn.responseCode
+                conn.disconnect()
+                return if (code > 0) maxOf(1, (System.currentTimeMillis() - start).toInt()) else -1
             }
 
             val addresses = InetAddress.getAllByName(host)
@@ -396,7 +410,28 @@ object NexRayStore {
             libv2ray.Libv2ray.initCoreEnv(ctx.filesDir.absolutePath, "")
             val trimmed = rawUrl.trim()
             val configJson = if (trimmed.startsWith("{")) {
-                JSONObject(trimmed).apply { remove("remarks") }.toString()
+                val root = JSONObject(trimmed)
+                val outbounds = root.optJSONArray("outbounds")
+                var proxyOut: JSONObject? = null
+                if (outbounds != null) {
+                    for (i in 0 until outbounds.length()) {
+                        val out = outbounds.optJSONObject(i) ?: continue
+                        val proto = out.optString("protocol", "").lowercase()
+                        val tag = out.optString("tag", "").lowercase()
+                        if (proto !in listOf("freedom", "blackhole", "dns") && tag !in listOf("direct", "block", "dns-out")) {
+                            proxyOut = JSONObject(out.toString()).put("tag", "proxy")
+                            break
+                        }
+                    }
+                }
+                if (proxyOut != null) {
+                    JSONObject()
+                        .put("log", JSONObject().put("loglevel", "none"))
+                        .put("outbounds", JSONArray().put(proxyOut))
+                        .toString()
+                } else {
+                    root.apply { remove("remarks") }.toString()
+                }
             } else {
                 NexRayVpnService.buildSingleOutboundJson(trimmed) ?: return -1
             }
@@ -404,6 +439,7 @@ object NexRayStore {
             if (delay > 0) delay else -1
         }.getOrDefault(-1)
     }
+    
         private fun extractHostPortFromUrl(url: String): Pair<String, Int>? {
         return try {
             val withoutScheme = url.substringAfter("://")

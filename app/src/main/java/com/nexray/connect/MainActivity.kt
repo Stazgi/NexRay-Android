@@ -845,30 +845,33 @@ fun HomeTabScreen(
             }
         }
 
-        item {
-            val timeStr = String.format(Locale.US, "%02d:%02d:%02d", elapsedSec / 3600, (elapsedSec % 3600) / 60, elapsedSec % 60)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(22.dp)
-                    .alpha(if (isConnected) 1f else 0f),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = activeColor, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(NexRayStore.formatBytes(txBytes), color = palette.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+        if (isConnected) {
+            item {
+                val timeStr = if (elapsedSec >= 3600L) {
+                    String.format(Locale.US, "%02d:%02d:%02d", elapsedSec / 3600, (elapsedSec % 3600) / 60, elapsedSec % 60)
+                } else {
+                    String.format(Locale.US, "%02d:%02d", elapsedSec / 60, elapsedSec % 60)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Schedule, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text(timeStr, color = palette.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.ArrowDownward, contentDescription = null, tint = activeColor, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(NexRayStore.formatBytes(rxBytes), color = palette.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(22.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.ArrowUpward, contentDescription = null, tint = Color(0xFF3B82F6), modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(NexRayStore.formatBytes(txBytes), color = palette.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Schedule, contentDescription = null, tint = palette.textSecondary, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(timeStr, color = palette.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.ArrowDownward, contentDescription = null, tint = Color(0xFF3B82F6), modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(NexRayStore.formatBytes(rxBytes), color = palette.textPrimary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                    }
                 }
             }
         }
@@ -881,40 +884,75 @@ fun HomeTabScreen(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(152.dp)
-                        .shadow(if (palette.isDark) 0.dp else 8.dp, CircleShape)
+                        .size(176.dp)
                         .clip(CircleShape)
-                        .background(if (isConnected) activeColor else palette.surface)
+                        .background(
+                            if (isConnected) Color(0xFF3B82F6).copy(alpha = 0.14f)
+                            else palette.ringOuter.copy(alpha = 0.6f)
+                        )
                         .border(
                             width = 1.dp,
-                            color = if (isConnected) activeColor else palette.stroke,
+                            color = if (isConnected) Color(0xFF3B82F6).copy(alpha = 0.45f) else palette.stroke.copy(alpha = 0.6f),
                             shape = CircleShape
                         )
                         .clickable { onTogglePower() }
                 ) {
-                    Icon(
-                        Icons.Default.PowerSettingsNew,
-                        contentDescription = "Power",
-                        tint = if (isConnected) Color.White else accent,
-                        modifier = Modifier.size(42.dp)
-                    )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(138.dp)
+                            .clip(CircleShape)
+                            .background(palette.surface)
+                            .border(
+                                width = if (isConnected) 1.5.dp else 1.dp,
+                                color = if (isConnected) Color(0xFF3B82F6).copy(alpha = 0.45f) else palette.stroke,
+                                shape = CircleShape
+                            )
+                    ) {
+                        Icon(
+                            imageVector = if (isConnected) Icons.Default.Shield else Icons.Default.PowerSettingsNew,
+                            contentDescription = if (isConnected) "Подключено" else "Power",
+                            tint = if (isConnected) Color(0xFF3B82F6) else palette.textSecondary,
+                            modifier = Modifier.size(48.dp)
+                        )
+                    }
                 }
 
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    text = selected?.name ?: "Сервер не выбран",
-                    color = palette.textPrimary,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.5.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = if (isConnected) "Подключено" else "Нажмите для подключения",
-                    color = if (isConnected) Color(0xFF3B82F6) else palette.textSecondary,
-                    fontSize = 11.5.sp
-                )
+                if (isConnected) {
+                    if (selected != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ServerFlagIcon(selected.name)
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                text = serverDisplayName(selected.name),
+                                color = palette.textPrimary,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "Проверить",
+                        modifier = Modifier.clickable { onPingAll() },
+                        color = Color(0xFF3B82F6),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                } else {
+                    Text(
+                        text = "Нажмите для подключения",
+                        color = palette.textSecondary,
+                        fontSize = 11.5.sp
+                    )
+                }
             }
         }
 

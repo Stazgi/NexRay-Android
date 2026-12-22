@@ -757,7 +757,6 @@ fun NexRayMainApp(
             }       
         }
     }
-}
 @Composable
 fun HomeTabScreen(
     accent: Color,

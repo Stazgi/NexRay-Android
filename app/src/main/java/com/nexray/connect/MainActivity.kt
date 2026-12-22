@@ -555,6 +555,7 @@ fun NexRayMainApp(
                             if (servers.none { it.id == selected?.id }) selected = servers.firstOrNull()
                             NexRayStore.saveServers(ctx, servers)
                         },
+                        onOpenSubSettings = { sub -> settingsSubTarget = sub },
                         onPingAll = { pingAll() },
                         onSortByPing = { servers = servers.sortedBy { if ((it.pingMs ?: -1) <= 0) 99999 else it.pingMs } },
                         onShowAddDialog = { showAddDialog = true },

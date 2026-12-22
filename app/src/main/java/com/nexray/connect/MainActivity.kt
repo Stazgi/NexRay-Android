@@ -882,51 +882,22 @@ fun HomeTabScreen(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(152.dp)
+                        .shadow(if (palette.isDark) 0.dp else 8.dp, CircleShape)
                         .clip(CircleShape)
-                        .background(
-                            if (isConnected) Color(0xFF3B82F6).copy(alpha = 0.14f)
-                            else palette.ringOuter
-                        )
+                        .background(if (isConnected) activeColor else palette.surface)
                         .border(
                             width = 1.dp,
-                            color = if (isConnected) Color(0xFF3B82F6).copy(alpha = 0.45f) else palette.stroke,
+                            color = if (isConnected) activeColor else palette.stroke,
                             shape = CircleShape
                         )
+                        .clickable { onTogglePower() }
                 ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(132.dp)
-                            .clip(CircleShape)
-                            .background(palette.surface.copy(alpha = 0.35f))
-                            .border(
-                                width = 1.dp,
-                                color = if (isConnected) activeColor.copy(alpha = 0.65f) else palette.stroke,
-                                shape = CircleShape
-                            )
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(116.dp)
-                                .shadow(if (palette.isDark) 0.dp else 6.dp, CircleShape)
-                                .clip(CircleShape)
-                                .background(if (isConnected) activeColor else palette.surface)
-                                .border(
-                                    width = 1.dp,
-                                    color = if (isConnected) activeColor else palette.stroke,
-                                    shape = CircleShape
-                                )
-                                .clickable { onTogglePower() }
-                        ) {
-                            Icon(
-                                Icons.Default.PowerSettingsNew,
-                                contentDescription = "Power",
-                                tint = if (isConnected) Color.White else accent,
-                                modifier = Modifier.size(42.dp)
-                            )
-                        }
-                    }
+                    Icon(
+                        Icons.Default.PowerSettingsNew,
+                        contentDescription = "Power",
+                        tint = if (isConnected) Color.White else accent,
+                        modifier = Modifier.size(42.dp)
+                    )
                 }
 
                 Spacer(Modifier.height(8.dp))
@@ -1044,41 +1015,42 @@ fun HomeTabScreen(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
-                            val pillBg = if (palette.isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.04f)
-                                Row(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(pillBg)
-                                        .border(0.8.dp, palette.stroke, CircleShape)
-                                        .padding(horizontal = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    if (activeSub != null) {
-                                        IconButton(onClick = { onRefreshSub(activeSub) }, modifier = Modifier.size(30.dp)) {
-                                            Icon(Icons.Default.Refresh, contentDescription = "Обновить", tint = palette.textSecondary, modifier = Modifier.size(15.dp))
+                                Box {
+                                    val pillBg = if (palette.isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.04f)
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(pillBg)
+                                            .border(0.8.dp, palette.stroke, CircleShape)
+                                            .padding(horizontal = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        if (activeSub != null) {
+                                            IconButton(onClick = { onRefreshSub(activeSub) }, modifier = Modifier.size(30.dp)) {
+                                                Icon(Icons.Default.Refresh, contentDescription = "Обновить", tint = palette.textSecondary, modifier = Modifier.size(15.dp))
+                                            }
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                isGridView = !isGridView
+                                                NexRayStore.setBool(ctx, "home_servers_grid", isGridView)
+                                            },
+                                            modifier = Modifier.size(30.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = if (isGridView) Icons.Default.ViewAgenda else Icons.Default.GridView,
+                                                contentDescription = "Вид списка",
+                                                tint = palette.textSecondary,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                        }
+                                        IconButton(onClick = onPingAll, modifier = Modifier.size(30.dp)) {
+                                            Icon(Icons.Default.Speed, contentDescription = "Пинг", tint = palette.textSecondary, modifier = Modifier.size(15.dp))
+                                        }
+                                        IconButton(onClick = { showProviderMenu = true }, modifier = Modifier.size(30.dp)) {
+                                            Icon(Icons.Default.MoreHoriz, contentDescription = "Меню", tint = palette.textSecondary, modifier = Modifier.size(16.dp))
                                         }
                                     }
-                                    IconButton(
-                                        onClick = {
-                                            isGridView = !isGridView
-                                            NexRayStore.setBool(ctx, "home_servers_grid", isGridView)
-                                        },
-                                        modifier = Modifier.size(30.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = if (isGridView) Icons.Default.ViewAgenda else Icons.Default.GridView,
-                                            contentDescription = "Вид списка",
-                                            tint = palette.textSecondary,
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                    }
-                                    IconButton(onClick = onPingAll, modifier = Modifier.size(30.dp)) {
-                                        Icon(Icons.Default.Speed, contentDescription = "Пинг", tint = palette.textSecondary, modifier = Modifier.size(15.dp))
-                                    }
-                                    IconButton(onClick = { showProviderMenu = true }, modifier = Modifier.size(30.dp)) {
-                                        Icon(Icons.Default.MoreHoriz, contentDescription = "Меню", tint = palette.textSecondary, modifier = Modifier.size(16.dp))
-                                    }
-                                }
                                     DropdownMenu(
                                         expanded = showProviderMenu,
                                         onDismissRequest = { showProviderMenu = false }
@@ -1115,6 +1087,7 @@ fun HomeTabScreen(
                                         }
                                     }
                                 }
+                            }
                             if (providerExpanded) {
                                 if (activeSub != null && activeSub.totalBytes > 0L) {
                                     val progress = (activeSub.usedBytes.toFloat() / activeSub.totalBytes.toFloat()).coerceIn(0f, 1f)
@@ -1287,7 +1260,6 @@ fun HomeTabScreen(
                             }
                         }
                     }
-                    }
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier
@@ -1332,6 +1304,7 @@ fun HomeTabScreen(
             }
         }
     }
+}
 
 @Composable
 fun PingBadge(ms: Int?, modifier: Modifier = Modifier) {

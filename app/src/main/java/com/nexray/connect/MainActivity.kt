@@ -22,6 +22,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -926,7 +927,7 @@ fun HomeTabScreen(
             contentPadding = PaddingValues(
                 top = 8.dp,
                 bottom = if (isCompact) {
-                    215.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    240.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
                 } else {
                     140.dp
                 }
@@ -1344,44 +1345,44 @@ fun HomeTabScreen(
                                     }
 
                                     if (activeSub != null && (activeSub.webPageUrl.isNotEmpty() || activeSub.supportUrl.isNotEmpty())) {
-                                        val linkButtonContainerColor = if (palette.isDark) Color(0xFF262A34) else Color(0xFFE5E7EB)
+                                        val rowGlass = if (palette.isDark) Color.White.copy(alpha = 0.045f) else Color.Black.copy(alpha = 0.035f)
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             if (activeSub.webPageUrl.isNotEmpty()) {
-                                                FilledTonalButton(
+                                                Surface(
                                                     onClick = {
                                                         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(activeSub.webPageUrl))) }
                                                     },
-                                                    colors = ButtonDefaults.filledTonalButtonColors(
-                                                        containerColor = linkButtonContainerColor
-                                                    ),
-                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                                    color = rowGlass,
                                                     shape = CircleShape,
-                                                    modifier = Modifier
-                                                        .height(32.dp)
-                                                        .border(1.dp, palette.stroke, CircleShape)
+                                                    border = BorderStroke(0.8.dp, palette.stroke)
                                                 ) {
-                                                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, tint = accent, modifier = Modifier.size(14.dp))
-                                                    Spacer(Modifier.width(6.dp))
-                                                    Text("Канал / Бот", color = palette.textPrimary, fontSize = 12.sp)
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                                    ) {
+                                                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, tint = accent, modifier = Modifier.size(14.dp))
+                                                        Spacer(Modifier.width(6.dp))
+                                                        Text("Канал / Бот", color = palette.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                                    }
                                                 }
                                             }
                                             if (activeSub.supportUrl.isNotEmpty()) {
-                                                FilledTonalButton(
+                                                Surface(
                                                     onClick = {
                                                         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(activeSub.supportUrl))) }
                                                     },
-                                                    colors = ButtonDefaults.filledTonalButtonColors(
-                                                        containerColor = linkButtonContainerColor
-                                                    ),
-                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                                    color = rowGlass,
                                                     shape = CircleShape,
-                                                    modifier = Modifier
-                                                        .height(32.dp)
-                                                        .border(1.dp, palette.stroke, CircleShape)
+                                                    border = BorderStroke(0.8.dp, palette.stroke)
                                                 ) {
-                                                    Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
-                                                    Spacer(Modifier.width(6.dp))
-                                                    Text("Поддержка", color = palette.textPrimary, fontSize = 12.sp)
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                                    ) {
+                                                        Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, tint = accent, modifier = Modifier.size(14.dp))
+                                                        Spacer(Modifier.width(6.dp))
+                                                        Text("Поддержка", color = palette.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                                    }
                                                 }
                                             }
                                         }
@@ -1574,7 +1575,7 @@ fun HomeTabScreen(
                 String.format(Locale.US, "%02d:%02d", elapsedSec / 60, elapsedSec % 60)
             }
             Surface(
-                color = palette.surface,
+                color = if (palette.isDark) Color(0xFF181A20) else Color.White,
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)

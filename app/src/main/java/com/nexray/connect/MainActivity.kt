@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.*
@@ -1342,23 +1343,47 @@ fun HomeTabScreen(
                                         Text(activeSub.announce, color = palette.textSecondary, fontSize = 12.sp)
                                     }
 
-                                    if (activeSub != null && activeSub.supportUrl.isNotEmpty()) {
-                                        FilledTonalButton(
-                                            onClick = {
-                                                runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(activeSub.supportUrl))) }
-                                            },
-                                            colors = ButtonDefaults.filledTonalButtonColors(
-                                                containerColor = if (palette.isDark) Color(0xFF262A34) else Color(0xFFE5E7EB)
-                                            ),
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                            shape = CircleShape,
-                                            modifier = Modifier
-                                                .height(32.dp)
-                                                .border(1.dp, palette.stroke, CircleShape)
-                                        ) {
-                                            Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
-                                            Spacer(Modifier.width(6.dp))
-                                            Text("Поддержка", color = palette.textPrimary, fontSize = 12.sp)
+                                    if (activeSub != null && (activeSub.webPageUrl.isNotEmpty() || activeSub.supportUrl.isNotEmpty())) {
+                                        val linkButtonContainerColor = if (palette.isDark) Color(0xFF262A34) else Color(0xFFE5E7EB)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            if (activeSub.webPageUrl.isNotEmpty()) {
+                                                FilledTonalButton(
+                                                    onClick = {
+                                                        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(activeSub.webPageUrl))) }
+                                                    },
+                                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                                        containerColor = linkButtonContainerColor
+                                                    ),
+                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                                    shape = CircleShape,
+                                                    modifier = Modifier
+                                                        .height(32.dp)
+                                                        .border(1.dp, palette.stroke, CircleShape)
+                                                ) {
+                                                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, tint = accent, modifier = Modifier.size(14.dp))
+                                                    Spacer(Modifier.width(6.dp))
+                                                    Text("Канал / Бот", color = palette.textPrimary, fontSize = 12.sp)
+                                                }
+                                            }
+                                            if (activeSub.supportUrl.isNotEmpty()) {
+                                                FilledTonalButton(
+                                                    onClick = {
+                                                        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(activeSub.supportUrl))) }
+                                                    },
+                                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                                        containerColor = linkButtonContainerColor
+                                                    ),
+                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                                    shape = CircleShape,
+                                                    modifier = Modifier
+                                                        .height(32.dp)
+                                                        .border(1.dp, palette.stroke, CircleShape)
+                                                ) {
+                                                    Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
+                                                    Spacer(Modifier.width(6.dp))
+                                                    Text("Поддержка", color = palette.textPrimary, fontSize = 12.sp)
+                                                }
+                                            }
                                         }
                                     }
 
@@ -1961,7 +1986,7 @@ fun SubscriptionSettingsSheet(
                     }
                 }
 
-                if (sub.supportUrl.isNotBlank()) {
+                if (sub.webPageUrl.isNotBlank() || sub.supportUrl.isNotBlank()) {
                     item {
                         SubSettingsSectionHeader(
                             icon = Icons.Default.Link,
@@ -1969,44 +1994,90 @@ fun SubscriptionSettingsSheet(
                             palette = palette
                         )
                         Spacer(Modifier.height(6.dp))
-                        Surface(
-                            onClick = {
-                                runCatching {
-                                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(sub.supportUrl)))
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (sub.webPageUrl.isNotBlank()) {
+                                Surface(
+                                    onClick = {
+                                        runCatching {
+                                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(sub.webPageUrl)))
+                                        }
+                                    },
+                                    color = palette.surface,
+                                    shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .border(1.dp, palette.stroke, RoundedCornerShape(16.dp))
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.Send,
+                                            contentDescription = null,
+                                            tint = Color(0xFF3B82F6),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(Modifier.width(12.dp))
+                                        Text(
+                                            text = "Канал / Бот",
+                                            color = palette.textPrimary,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Default.OpenInNew,
+                                            contentDescription = "Открыть ссылку",
+                                            tint = palette.textSecondary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
                                 }
-                            },
-                            color = palette.surface,
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .border(1.dp, palette.stroke, RoundedCornerShape(16.dp))
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.HelpOutline,
-                                    contentDescription = null,
-                                    tint = Color(0xFF3B82F6),
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                Text(
-                                    text = "Поддержка",
-                                    color = palette.textPrimary,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Icon(
-                                    imageVector = Icons.Default.OpenInNew,
-                                    contentDescription = "Открыть ссылку",
-                                    tint = palette.textSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                            }
+                            if (sub.supportUrl.isNotBlank()) {
+                                Surface(
+                                    onClick = {
+                                        runCatching {
+                                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(sub.supportUrl)))
+                                        }
+                                    },
+                                    color = palette.surface,
+                                    shape = RoundedCornerShape(16.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .border(1.dp, palette.stroke, RoundedCornerShape(16.dp))
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.HelpOutline,
+                                            contentDescription = null,
+                                            tint = Color(0xFF3B82F6),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(Modifier.width(12.dp))
+                                        Text(
+                                            text = "Поддержка",
+                                            color = palette.textPrimary,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Default.OpenInNew,
+                                            contentDescription = "Открыть ссылку",
+                                            tint = palette.textSecondary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

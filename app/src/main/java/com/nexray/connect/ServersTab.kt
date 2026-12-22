@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -412,22 +413,45 @@ fun ServersTabScreen(
                                     Text(subInfo.announce, color = palette.textSecondary, fontSize = 11.5.sp, lineHeight = 15.sp)
                                 }
 
-                                if (subInfo.supportUrl.isNotEmpty()) {
-                                    Surface(
-                                        onClick = {
-                                            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(subInfo.supportUrl))) }
-                                        },
-                                        color = rowGlass,
-                                        shape = CircleShape,
-                                        border = BorderStroke(0.8.dp, palette.stroke)
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                        ) {
-                                            Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, tint = accent, modifier = Modifier.size(14.dp))
-                                            Spacer(Modifier.width(6.dp))
-                                            Text("Поддержка", color = palette.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                if (subInfo.webPageUrl.isNotEmpty() || subInfo.supportUrl.isNotEmpty()) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        if (subInfo.webPageUrl.isNotEmpty()) {
+                                            Surface(
+                                                onClick = {
+                                                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(subInfo.webPageUrl))) }
+                                                },
+                                                color = rowGlass,
+                                                shape = CircleShape,
+                                                border = BorderStroke(0.8.dp, palette.stroke)
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                                ) {
+                                                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, tint = accent, modifier = Modifier.size(14.dp))
+                                                    Spacer(Modifier.width(6.dp))
+                                                    Text("Канал / Бот", color = palette.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                                }
+                                            }
+                                        }
+                                        if (subInfo.supportUrl.isNotEmpty()) {
+                                            Surface(
+                                                onClick = {
+                                                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(subInfo.supportUrl))) }
+                                                },
+                                                color = rowGlass,
+                                                shape = CircleShape,
+                                                border = BorderStroke(0.8.dp, palette.stroke)
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                                ) {
+                                                    Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, tint = accent, modifier = Modifier.size(14.dp))
+                                                    Spacer(Modifier.width(6.dp))
+                                                    Text("Поддержка", color = palette.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                                                }
+                                            }
                                         }
                                     }
                                 }

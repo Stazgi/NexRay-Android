@@ -33,6 +33,7 @@ data class SubInfo(
     val usedBytes: Long = 0L,
     val totalBytes: Long = 0L,
     val expireSec: Long = 0L,
+    val webPageUrl: String = "",
     val supportUrl: String = "",
     val announce: String = "",
     val updatedAtMillis: Long = 0L
@@ -120,6 +121,7 @@ object NexRayStore {
             obj.put("usedBytes", it.usedBytes)
             obj.put("totalBytes", it.totalBytes)
             obj.put("expireSec", it.expireSec)
+            obj.put("webPageUrl", it.webPageUrl)
             obj.put("supportUrl", it.supportUrl)
             obj.put("announce", it.announce)
             obj.put("updatedAtMillis", it.updatedAtMillis)
@@ -146,6 +148,7 @@ object NexRayStore {
                             usedBytes = obj.optLong("usedBytes", 0L),
                             totalBytes = obj.optLong("totalBytes", 0L),
                             expireSec = obj.optLong("expireSec", 0L),
+                            webPageUrl = obj.optString("webPageUrl", ""),
                             supportUrl = obj.optString("supportUrl", ""),
                             announce = obj.optString("announce", ""),
                             updatedAtMillis = obj.optLong("updatedAtMillis", 0L)
@@ -258,8 +261,8 @@ object NexRayStore {
             readTimeout = 8000
         }
         val title = parseHeaderText(conn.getHeaderField("profile-title")).ifEmpty { url.host ?: "Подписка" }
+        val webPageUrl = parseHeaderText(conn.getHeaderField("profile-web-page-url"))
         val supportUrl = parseHeaderText(conn.getHeaderField("support-url"))
-            .ifEmpty { parseHeaderText(conn.getHeaderField("profile-web-page-url")) }
         val announce = parseHeaderText(conn.getHeaderField("announce"))
 
         var used = 0L
@@ -292,6 +295,7 @@ object NexRayStore {
             usedBytes = used,
             totalBytes = total,
             expireSec = expire,
+            webPageUrl = webPageUrl,
             supportUrl = supportUrl,
             announce = announce,
             updatedAtMillis = System.currentTimeMillis()

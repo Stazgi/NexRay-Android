@@ -607,10 +607,14 @@ fun NexRayMainApp(
                         }
                     }
                 }
-                if (showAddDialog) {
+           }
+          if (showAddDialog) {
+                    val sheetBg = if (palette.isDark) Color(0xFF141416) else Color(0xFFFFFFFF)
+                    val tileBg = if (palette.isDark) Color(0xFF1E1E22) else Color(0xFFF3F4F6)
                     ModalBottomSheet(
                         onDismissRequest = { showAddDialog = false },
-                        containerColor = palette.surface,
+                        containerColor = sheetBg,
+                        scrimColor = Color.Black.copy(alpha = 0.72f),
                         shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
                     ) {
                         Column(
@@ -620,71 +624,107 @@ fun NexRayMainApp(
                                 .padding(bottom = 28.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            Text(
-                                text = "Добавить",
-                                color = palette.textPrimary,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.SemiBold
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Добавить конфигурацию",
+                                    color = palette.textPrimary,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = { showAddDialog = false },
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(tileBg)
+                                ) {
+                                    Icon(Icons.Default.Close, contentDescription = "Закрыть", tint = palette.textSecondary, modifier = Modifier.size(16.dp))
+                                }
+                            }
+
+                            OutlinedTextField(
+                                value = dialogInput,
+                                onValueChange = { dialogInput = it },
+                                placeholder = { Text("Ссылка подписки или vless://...", color = palette.textSecondary, fontSize = 14.sp) },
+                                singleLine = true,
+                                trailingIcon = {
+                                    if (dialogInput.isNotEmpty()) {
+                                        IconButton(onClick = { dialogInput = "" }) {
+                                            Icon(Icons.Default.Close, contentDescription = "Очистить", tint = palette.textSecondary, modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = tileBg,
+                                    unfocusedContainerColor = tileBg,
+                                    focusedBorderColor = accent,
+                                    unfocusedBorderColor = palette.stroke,
+                                    focusedTextColor = palette.textPrimary,
+                                    unfocusedTextColor = palette.textPrimary
+                                ),
+                                modifier = Modifier.fillMaxWidth()
                             )
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                OutlinedTextField(
-                                    value = dialogInput,
-                                    onValueChange = { dialogInput = it },
-                                    placeholder = { Text("Вставьте ссылку", color = palette.textSecondary, fontSize = 14.sp) },
-                                    singleLine = true,
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedContainerColor = palette.bg,
-                                        unfocusedContainerColor = palette.bg,
-                                        focusedBorderColor = accent,
-                                        unfocusedBorderColor = palette.stroke,
-                                        focusedTextColor = palette.textPrimary,
-                                        unfocusedTextColor = palette.textPrimary
-                                    ),
-                                    modifier = Modifier.weight(1f)
-                                )
-
                                 Surface(
                                     onClick = { clipboard.getText()?.text?.let { dialogInput = it } },
-                                    color = palette.bg,
-                                    shape = RoundedCornerShape(14.dp),
+                                    color = tileBg,
+                                    shape = RoundedCornerShape(16.dp),
                                     modifier = Modifier
-                                        .size(50.dp)
-                                        .border(1.dp, palette.stroke, RoundedCornerShape(14.dp))
+                                        .weight(1f)
+                                        .border(1.dp, palette.stroke, RoundedCornerShape(16.dp))
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Default.ContentPaste, contentDescription = "Вставить", tint = palette.textSecondary, modifier = Modifier.size(20.dp))
+                                    Column(
+                                        modifier = Modifier.padding(vertical = 12.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(Icons.Default.ContentPaste, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                                        Text("Вставить", color = palette.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                                     }
                                 }
 
                                 Surface(
                                     onClick = { filePickerLauncher.launch("*/*") },
-                                    color = palette.bg,
-                                    shape = RoundedCornerShape(14.dp),
+                                    color = tileBg,
+                                    shape = RoundedCornerShape(16.dp),
                                     modifier = Modifier
-                                        .size(50.dp)
-                                        .border(1.dp, palette.stroke, RoundedCornerShape(14.dp))
+                                        .weight(1f)
+                                        .border(1.dp, palette.stroke, RoundedCornerShape(16.dp))
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Default.FolderOpen, contentDescription = "Файл", tint = palette.textSecondary, modifier = Modifier.size(20.dp))
+                                    Column(
+                                        modifier = Modifier.padding(vertical = 12.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(Icons.Default.FolderOpen, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                                        Text("Из файла", color = palette.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                                     }
                                 }
 
                                 Surface(
                                     onClick = { startQrScan(fillDialogOnly = false) },
-                                    color = palette.bg,
-                                    shape = RoundedCornerShape(14.dp),
+                                    color = tileBg,
+                                    shape = RoundedCornerShape(16.dp),
                                     modifier = Modifier
-                                        .size(50.dp)
-                                        .border(1.dp, palette.stroke, RoundedCornerShape(14.dp))
+                                        .weight(1f)
+                                        .border(1.dp, palette.stroke, RoundedCornerShape(16.dp))
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Default.QrCodeScanner, contentDescription = "QR-код", tint = palette.textSecondary, modifier = Modifier.size(20.dp))
+                                    Column(
+                                        modifier = Modifier.padding(vertical = 12.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                                        Text("QR-код", color = palette.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                                     }
                                 }
                             }
@@ -700,8 +740,8 @@ fun NexRayMainApp(
                                 enabled = dialogInput.isNotBlank(),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = accent,
-                                    contentColor = palette.bg,
-                                    disabledContainerColor = palette.bg,
+                                    contentColor = Color.White,
+                                    disabledContainerColor = tileBg,
                                     disabledContentColor = palette.textSecondary
                                 ),
                                 shape = RoundedCornerShape(16.dp),
@@ -711,17 +751,10 @@ fun NexRayMainApp(
                             ) {
                                 Text("Добавить", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                             }
-
-                            TextButton(
-                                onClick = { showAddDialog = false },
-                                modifier = Modifier.align(Alignment.CenterHorizontally)
-                            ) {
-                                Text("Отмена", color = palette.textSecondary, fontSize = 14.sp)
-                            }
                         }
                     }
                 }
-            }
+            }       
         }
     }
 }

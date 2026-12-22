@@ -536,7 +536,23 @@ fun SettingsTabScreen(
 
                     "ping" -> {
                         SettingsLabel("Протокол пинга")
-                        SettingsOptionCard(listOf("xray_http" to "Xray HTTP GET", "tcp" to "TCP Connect", "icmp" to "ICMP Ping"), pingProtocol) {
+                        SettingsOptionCard(
+                            options = listOf(
+                                "xray_http" to "NexRay Ping",
+                                "tcp" to "TCP Connect",
+                                "http_get" to "HTTP GET",
+                                "http_head" to "HTTP HEAD",
+                                "icmp" to "ICMP Ping"
+                            ),
+                            selected = pingProtocol,
+                            descriptions = mapOf(
+                                "xray_http" to "HTTP GET",
+                                "tcp" to "TCP (рекомендуется)",
+                                "http_get" to "HTTP GET",
+                                "http_head" to "HTTP HEAD",
+                                "icmp" to "ICMP"
+                            )
+                        ) {
                             pingProtocol = it
                             NexRayStore.setStr(ctx, "ping_protocol", it)
                         }
@@ -663,7 +679,7 @@ fun SettingsTabScreen(
 
             SettingsLabel("ПРОВАЙДЕРЫ И ПИНГ")
             SettingsSummaryCard(Icons.Default.Refresh, Color(0xFF38BDF8), "Настройки провайдеров", if (autoUpdateSub) "Авто" else "Вручную") { subScreen = "providers" }
-            val pingName = when (pingProtocol) { "tcp" -> "TCP"; "icmp" -> "ICMP"; else -> "Xray HTTP" }
+            val pingName = when (pingProtocol) { "tcp" -> "TCP"; "http_get" -> "HTTP GET"; "http_head" -> "HTTP HEAD"; "icmp" -> "ICMP"; else -> "NexRay Ping" }
             SettingsSummaryCard(Icons.Default.Speed, Color(0xFF38BDF8), "Настройки пинга", pingName) { subScreen = "ping" }
 
             SettingsLabel("ПРОИЗВОДИТЕЛЬНОСТЬ")

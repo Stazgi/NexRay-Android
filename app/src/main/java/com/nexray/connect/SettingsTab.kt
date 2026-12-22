@@ -131,7 +131,7 @@ fun SettingsTabScreen(
 
     var pingProtocol by remember { mutableStateOf(NexRayStore.getStr(ctx, "ping_protocol", "xray_http")) }
     var pingDisplay by remember { mutableStateOf(NexRayStore.getStr(ctx, "ping_display", "ms")) }
-    var pingUrl by remember { mutableStateOf(NexRayStore.getStr(ctx, "ping_url", "https://gstatic.com")) }
+    var pingUrl by remember { mutableStateOf(NexRayStore.getStr(ctx, "ping_url", "https://www.gstatic.com/generate_204")) }
     var pingTimeout by remember { mutableIntStateOf(NexRayStore.getInt(ctx, "ping_timeout", 3)) }
 
     var wakeLock by remember { mutableStateOf(NexRayStore.getBool(ctx, "wake_lock", false)) }
@@ -564,10 +564,14 @@ fun SettingsTabScreen(
                         SettingsLabel("URL для теста")
                         OutlinedTextField(value = pingUrl, onValueChange = { pingUrl = it; NexRayStore.setStr(ctx, "ping_url", it) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            listOf("Google" to "https://gstatic.com", "Cloudflare" to "https://cloudflare.com", "Apple" to "https://apple.com").forEach { (name, url) ->
+                            listOf(
+                                "Google" to "https://www.gstatic.com/generate_204",
+                                "Cloudflare" to "https://cp.cloudflare.com/generate_204",
+                                "Apple" to "https://captive.apple.com/hotspot-detect.html"
+                            ).forEach { (name, url) ->
                                 FilterChip(selected = pingUrl == url, onClick = { pingUrl = url; NexRayStore.setStr(ctx, "ping_url", url) }, label = { Text(name) }, modifier = Modifier.weight(1f))
                             }
-                        }
+                        }                     
                         SettingsLabel("Таймаут")
                         SettingsCounter(pingTimeout, 1, 15, accent) { pingTimeout = it; NexRayStore.setInt(ctx, "ping_timeout", it) }
                     }

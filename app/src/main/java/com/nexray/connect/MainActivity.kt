@@ -42,7 +42,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -145,7 +144,7 @@ fun NexRayMainApp(
             )
         }
     }*/
-     var amoledBlack by remember { mutableStateOf(NexRayStore.getBool(ctx, "amoled_black", false)) }
+    var amoledBlack by remember { mutableStateOf(NexRayStore.getBool(ctx, "amoled_black", false)) }
     var homeStyle by remember { mutableStateOf(NexRayStore.getStr(ctx, "home_style", "classic")) }
     val palette = remember(isDark, amoledBlack) {
         if (isDark) AppThemeConfig.darkPalette(amoledBlack) else AppThemeConfig.lightPalette()
@@ -174,7 +173,7 @@ fun NexRayMainApp(
     var rxBytes by remember { mutableLongStateOf(0L) }
     var txBytes by remember { mutableLongStateOf(0L) }
 
-        fun pingAll() {
+    fun pingAll() {
         val currentList = servers
         currentList.forEach { srv ->
             scope.launch(Dispatchers.IO) {
@@ -184,7 +183,7 @@ fun NexRayMainApp(
                 }
             }
         }
-    }       
+    }
     fun launchVpnService(server: ServerItem? = selected) {
         val srv = server ?: return
         val intent = Intent(ctx, NexRayVpnService::class.java).apply {
@@ -424,7 +423,7 @@ fun NexRayMainApp(
         }
         onDeepLinkHandled()
     }
-                
+
         MaterialTheme(
             colorScheme = when {
                 Build.VERSION.SDK_INT >= 31 && NexRayStore.getBool(ctx, "material_you", false) && isDark ->
@@ -590,7 +589,7 @@ fun NexRayMainApp(
                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         }
                                         currentTab = idx
-                                     }                          
+                                     }
                                     .padding(vertical = 6.dp)
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -754,7 +753,7 @@ fun NexRayMainApp(
                         }
                     }
                 }
-            }       
+            }
         }
     }
 @Composable
@@ -944,7 +943,7 @@ fun HomeTabScreen(
                 )
             }
         }
-        
+
         item {
             if (displayedServers.isEmpty() && activeSub == null) {
                 Column(
@@ -1279,7 +1278,7 @@ fun HomeTabScreen(
                                         }
                                     }
                                 }
-                            }   
+                            }
                         }
                     }
                     Row(
